@@ -1,0 +1,34 @@
+# Downloads the day's TCGplayer prices from tcgcsv.com and sends them to the Google Sheet.
+# tcgcsv publishes around 20:06 UTC. The later runs are backups: they stop right away if the
+# sheet already has the newest prices. Start it by hand from the Actions tab > Run workflow.
+name: Daily prices
+
+on:
+  schedule:
+    - cron: '37 20 * * *'
+    - cron: '17 22 * * *'
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: 'Test the download only (sends nothing to the sheet)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-prices
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update prices
+        run: node .github/scripts/update-prices.mjs
+        env:
+          PRICE_KEY: ${{ secrets.PRICE_KEY }}
+          TEST_ONLY: ${{ inputs.test_only }}

@@ -1,0 +1,3601 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex, nofollow" />
+<!-- Home-screen app: icon, name and full-screen mode -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0a0d12" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="TCG Ledger" />
+<title>TCG Ledger — live demo</title>
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Inter & JetBrains Mono Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<script>
+tailwind.config = {
+darkMode: 'class',
+theme: {
+extend: {
+fontFamily: {
+sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+// Numbers and card codes use Inter too, with even-width digits, for a cleaner look.
+mono: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+},
+colors: {
+obsidian: '#0a0d12',
+slatecard: '#11151c',
+slatehover: '#171c25',
+slateborder: '#232b36',
+offwhite: '#e6edf3',
+mutedslate: '#8b949e',
+accent: {
+DEFAULT: '#58a6ff',
+hover: '#3b82f6',
+},
+profit: '#3fb950',
+loss: '#f85149',
+}
+}
+}
+};
+</script>
+<style>
+/* ---------- Look & feel ---------- */
+body {
+background-color: #0a0d12;
+background-image: radial-gradient(1100px 520px at 50% -220px, rgba(88, 166, 255, 0.13), transparent 70%);
+background-repeat: no-repeat;
+color: #e6edf3;
+}
+
+.tabular-nums,
+.font-mono {
+font-variant-numeric: tabular-nums;
+}
+
+/* Cards: a soft lifted surface with a hairline border. */
+.panel {
+background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 55%), #11151c;
+border: 1px solid rgba(255, 255, 255, 0.06);
+border-radius: 1.25rem;
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 16px 40px -24px rgba(0, 0, 0, 0.8);
+}
+/* The overview card gets a faint blue glow in its corner. */
+.hero {
+background: radial-gradient(700px 260px at 0% 0%, rgba(88, 166, 255, 0.11), transparent 65%),
+linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0) 55%), #11151c;
+}
+
+/* Main button: blue with a gentle glow. */
+.btn-primary {
+background: linear-gradient(180deg, #74b8ff, #4a97f5);
+box-shadow: 0 6px 20px -6px rgba(88, 166, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn-primary:hover { background: linear-gradient(180deg, #86c2ff, #58a6ff); }
+
+/* Pill-shaped switches (chart view, filters, list/grid). */
+.seg {
+display: inline-flex;
+gap: 2px;
+padding: 3px;
+border-radius: 9999px;
+background: rgba(255, 255, 255, 0.04);
+box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.seg > button {
+border-radius: 9999px;
+padding: 0.375rem 0.85rem;
+font-size: 0.75rem;
+font-weight: 500;
+color: #8b949e;
+transition: background-color 0.15s, color 0.15s;
+cursor: pointer;
+white-space: nowrap;
+}
+.seg > button:hover { color: #e6edf3; }
+.seg > button[aria-pressed="true"] {
+background: rgba(88, 166, 255, 0.16);
+color: #79b8ff;
+box-shadow: inset 0 0 0 1px rgba(88, 166, 255, 0.35);
+}
+
+/* The "⋯" menu. */
+.menu-item {
+width: 100%;
+text-align: left;
+padding: 0.55rem 0.75rem;
+border-radius: 0.75rem;
+font-size: 0.875rem;
+font-weight: 500;
+color: #e6edf3;
+transition: background-color 0.15s;
+cursor: pointer;
+}
+.menu-item:hover { background: rgba(255, 255, 255, 0.06); }
+.menu-item.text-\[\#f85149\] { color: #f85149; }
+
+/* Column titles: the sortable ones are buttons, which don't pick up the capitals on their own. */
+thead button { text-transform: inherit; letter-spacing: inherit; }
+
+/* Dark, slim scrollbars to match the page. */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Grid tiles lift slightly on hover. */
+.tile { transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
+.tile:hover { transform: translateY(-2px); border-color: rgba(88, 166, 255, 0.35); box-shadow: 0 18px 40px -22px rgba(88, 166, 255, 0.45); }
+
+input[type="number"].clean-num::-webkit-inner-spin-button,
+input[type="number"].clean-num::-webkit-outer-spin-button {
+-webkit-appearance: none;
+margin: 0;
+}
+input[type="number"].clean-num {
+-moz-appearance: textfield;
+}
+/* Chart: lines draw in from the left and fills fade in when you switch views or portfolios. */
+@keyframes chart-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes chart-fade { from { opacity: 0; } to { opacity: 1; } }
+.chart-draw { stroke-dasharray: 1; animation: chart-draw 0.8s cubic-bezier(0.33, 1, 0.68, 1) both; }
+.chart-fade { animation: chart-fade 0.8s ease-out both; }
+#chart-svg circle { transition: r 0.12s ease-out; }
+@media (prefers-reduced-motion: reduce) { .chart-draw, .chart-fade { animation: none; } }
+</style>
+</head>
+<body class="min-h-screen antialiased bg-[#0a0d12] text-[#e6edf3] selection:bg-[#58a6ff]/20 selection:text-[#58a6ff]">
+<!-- Toast / Message Banner Container -->
+<div id="toast-container" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+<!-- Top bar: logo, sync status, Add Item and a menu for everything else -->
+<header class="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a0d12]/75 backdrop-blur-xl">
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-3" style="padding-top: max(0.75rem, env(safe-area-inset-top));">
+<div class="flex items-center justify-between gap-3">
+<div class="flex items-center gap-2.5 min-w-0">
+<img src="icons/icon-192.png" alt="" class="w-9 h-9 rounded-xl ring-1 ring-white/10 shadow-lg shadow-[#58a6ff]/10 shrink-0" />
+<div class="min-w-0 leading-tight">
+<h1 class="text-[15px] font-semibold tracking-tight text-[#e6edf3] truncate">TCG Ledger</h1>
+<p class="text-[11px] text-[#8b949e] truncate">One Piece profit &amp; cost tracker</p>
+</div>
+</div>
+
+<div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+<button id="sync-status" type="button" title="Reload from the sheet"></button>
+
+<button
+id="btn-open-add"
+type="button"
+class="btn-primary inline-flex items-center justify-center gap-1.5 rounded-full text-[#0a0d12] font-semibold text-sm px-4 py-2 transition cursor-pointer whitespace-nowrap"
+>
+<span class="text-base leading-none -mt-px">+</span><span>Add Item</span>
+</button>
+
+<div class="relative">
+<button
+id="btn-more"
+type="button"
+aria-haspopup="menu"
+aria-expanded="false"
+aria-controls="utility-actions"
+title="More options"
+class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.08] ring-1 ring-white/[0.08] text-[#e6edf3] transition cursor-pointer"
+>
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg>
+<span class="sr-only">More options</span>
+</button>
+
+<div id="utility-actions" role="menu" class="panel hidden absolute right-0 mt-2 w-56 flex-col p-1.5 z-40 shadow-2xl">
+<button id="btn-export-csv" type="button" role="menuitem" class="menu-item">Export CSV</button>
+<button id="btn-import-json" type="button" role="menuitem" class="menu-item">Import</button>
+<input id="file-import-input" type="file" accept=".json,.csv" class="hidden" />
+<button id="btn-export-json" type="button" role="menuitem" class="menu-item" title="Download a full backup of every portfolio">Backup</button>
+<button id="btn-load-sample" type="button" role="menuitem" class="menu-item">Reset Demo</button>
+<div class="my-1 border-t border-white/[0.06]"></div>
+<button id="btn-clear-all" type="button" role="menuitem" class="menu-item text-[#f85149]">Clear Portfolio</button>
+<button id="btn-lock" type="button" role="menuitem" class="menu-item hidden" title="Sign this device out. The passcode is needed to open the ledger again.">Lock this device</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+</header>
+
+<main class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5" style="padding-bottom: max(1.5rem, env(safe-area-inset-bottom));">
+<p class="text-xs text-[#8b949e] bg-[#58a6ff]/10 ring-1 ring-[#58a6ff]/20 rounded-xl px-3.5 py-2.5"><strong class="font-semibold text-[#e6edf3]">Live demo.</strong> Sample items, card prices from a saved snapshot, and simulated price history. Try anything: changes stay in your browser, and Reset Demo is in the ⋯ menu.</p>
+<!-- Portfolio Switcher -->
+<!-- Phones: tabs on one swipeable row, New / Rename / Delete underneath. Wider screens: one row. -->
+<section aria-label="Portfolios" class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3">
+<div id="portfolio-tabs" role="tablist" aria-label="Choose a portfolio" class="no-scrollbar flex items-center gap-1.5 overflow-x-auto min-w-0 py-1"></div>
+<div class="flex items-center gap-1 shrink-0 -ml-3 sm:ml-0">
+<button
+id="btn-new-portfolio"
+type="button"
+title="New portfolio"
+class="rounded-full text-[#58a6ff] hover:bg-[#58a6ff]/10 font-medium text-xs px-3 py-1.5 transition cursor-pointer whitespace-nowrap"
+>
++ New
+</button>
+<button
+id="btn-rename-portfolio"
+type="button"
+class="rounded-full text-[#8b949e] hover:text-[#e6edf3] hover:bg-white/[0.05] font-medium text-xs px-3 py-1.5 transition cursor-pointer"
+>
+Rename
+</button>
+<button
+id="btn-delete-portfolio"
+type="button"
+class="rounded-full text-[#8b949e] hover:text-[#f85149] hover:bg-[#f85149]/10 font-medium text-xs px-3 py-1.5 transition cursor-pointer"
+>
+Delete
+</button>
+</div>
+</section>
+
+<!-- Overview: portfolio value up top, chart right under it -->
+<section aria-label="Portfolio overview" class="panel hero p-4 sm:p-6">
+<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+<div class="min-w-0">
+<div class="text-xs font-medium text-[#8b949e] truncate">Portfolio value · <span id="hero-portfolio" class="text-[#e6edf3]">Main</span></div>
+<div id="kpi-value" class="mt-1 text-[2.5rem] sm:text-5xl leading-none font-semibold tracking-tight text-white tabular-nums">$0.00</div>
+<p id="kpi-value-sub" class="mt-3 text-xs text-[#8b949e] tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1">What you still hold, at market price</p>
+</div>
+<div role="group" aria-label="Chart view" class="seg shrink-0 self-start sm:self-end">
+<button type="button" data-chart-metric="value" class="chart-metric-btn">Value</button>
+<button type="button" data-chart-metric="profit" class="chart-metric-btn">Profit</button>
+<button type="button" data-chart-metric="flow" class="chart-metric-btn">Spent vs Sold</button>
+</div>
+</div>
+
+<div class="mt-6 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+<h2 id="chart-title" class="text-sm font-medium text-[#e6edf3]">Profit over time</h2>
+<span id="chart-headline-stat" class="text-xs tabular-nums text-[#8b949e]"></span>
+</div>
+<p id="chart-subtitle" class="mt-0.5 text-xs text-[#8b949e]"></p>
+<div id="chart-legend" class="hidden mt-3 flex flex-wrap items-center gap-4 text-xs text-[#8b949e]"></div>
+<div id="chart-wrap" class="relative mt-3 h-56 sm:h-72">
+<svg id="chart-svg" class="block w-full h-full outline-none focus-visible:ring-1 focus-visible:ring-[#58a6ff] rounded cursor-crosshair" tabindex="0" role="img"></svg>
+<div id="chart-tooltip" class="hidden absolute top-0 left-0 z-10 pointer-events-none min-w-[13.5rem] max-w-[19rem] rounded-2xl border border-white/[0.08] bg-[#0a0d12]/90 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"></div>
+<div id="chart-empty" class="hidden absolute inset-0 flex items-center justify-center px-6 text-center text-sm text-[#8b949e]"></div>
+</div>
+</section>
+
+<!-- Quick stats -->
+<section aria-label="Ledger Summary KPIs" class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+<div class="panel p-4">
+<div class="text-xs font-medium text-[#8b949e]">Total Paid</div>
+<div id="kpi-total-paid" class="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-[#e6edf3] tabular-nums">$0.00</div>
+<p class="mt-1 text-xs text-[#8b949e]">Everything you've bought</p>
+</div>
+
+<div class="panel p-4">
+<div class="text-xs font-medium text-[#8b949e]">Total Sold</div>
+<div id="kpi-total-sold" class="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-[#e6edf3] tabular-nums">$0.00</div>
+<p id="kpi-sold-sub" class="mt-1 text-xs text-[#8b949e] tabular-nums">0 copies sold</p>
+</div>
+
+<div class="panel p-4">
+<div class="flex items-center justify-between gap-2">
+<span class="text-xs font-medium text-[#8b949e]">Total Profit</span>
+<span id="kpi-profit-margin" class="text-xs tabular-nums text-[#8b949e]">0.0%</span>
+</div>
+<div id="kpi-total-profit" class="mt-1 text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[#8b949e]">$0.00</div>
+<p class="mt-1 text-xs text-[#8b949e]">Sales minus what those copies cost</p>
+</div>
+
+<div class="panel p-4">
+<div class="text-xs font-medium text-[#8b949e]">Items Tracked</div>
+<div id="kpi-cards-tracked" class="mt-1 text-xl sm:text-2xl font-semibold tracking-tight text-[#e6edf3] tabular-nums">0</div>
+<p id="kpi-tracked-sub" class="mt-1 text-xs text-[#8b949e] tabular-nums">0 copies · 0 sold · 0 held</p>
+</div>
+</section>
+
+<!-- Search, Filter & Sort Bar -->
+<section class="panel p-3">
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+<div class="relative flex-1">
+<input
+id="search-input"
+type="text"
+placeholder="Search name, code (OP05-119, ST01-001, EB01-001), date, or notes..."
+class="w-full rounded-full bg-white/[0.04] border border-white/[0.06] focus:border-[#58a6ff]/60 focus:bg-white/[0.06] outline-none pl-10 pr-4 py-2.5 text-sm text-[#e6edf3] placeholder-[#8b949e] transition"
+/>
+<svg aria-hidden="true" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b949e]" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.75"/><path d="M10.5 10.5 14 14"/></svg>
+</div>
+
+<div class="flex flex-wrap items-center justify-between lg:justify-end gap-2.5">
+<!-- Status Filter Buttons -->
+<div role="group" aria-label="Filter by status" class="seg">
+<button type="button" data-filter="all" class="filter-btn">All</button>
+<button type="button" data-filter="sold" class="filter-btn" title="Items with at least one sale">Sold</button>
+<button type="button" data-filter="holding" class="filter-btn" title="Items you still have copies of">Holding</button>
+</div>
+
+<!-- Sort Selector -->
+<div class="inline-flex items-center gap-1.5">
+<label for="sort-select" class="text-xs text-[#8b949e] whitespace-nowrap">Sort:</label>
+<select
+id="sort-select"
+aria-label="Sort items by"
+class="rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-2.5 py-1.5 text-xs font-medium text-[#e6edf3] transition cursor-pointer"
+>
+<option value="dateBought:desc">Date Bought (Newest)</option>
+<option value="dateBought:asc">Date Bought (Oldest)</option>
+<option value="profit:desc">Profit (High → Low)</option>
+<option value="profit:asc">Profit (Low → High)</option>
+<option value="paid:desc">Paid (High → Low)</option>
+<option value="paid:asc">Paid (Low → High)</option>
+<option value="sold:desc">Sold (High → Low)</option>
+<option value="sold:asc">Sold (Low → High)</option>
+<option value="value:desc">Market Value (High → Low)</option>
+<option value="value:asc">Market Value (Low → High)</option>
+<option value="name:asc">Name (A → Z)</option>
+<option value="name:desc">Name (Z → A)</option>
+</select>
+</div>
+
+<div role="group" aria-label="Layout" class="seg">
+<button type="button" data-view="list" class="view-btn">List</button>
+<button type="button" data-view="grid" class="view-btn">Grid</button>
+</div>
+
+<span id="table-count-label" class="text-xs font-mono text-[#8b949e] tabular-nums">Showing 0 of 0</span>
+
+<button
+id="btn-reset-filters"
+type="button"
+class="rounded-xl bg-[#171c25] hover:bg-[#232b36] text-[#e6edf3] text-xs font-medium px-3 py-2 transition cursor-pointer"
+>
+Reset
+</button>
+</div>
+</div>
+</section>
+
+<!-- Main Ledger Table -->
+<section aria-label="Ledger Table" class="panel overflow-hidden">
+<div id="ledger-table-wrap" class="overflow-x-auto">
+<table class="w-full text-left border-collapse min-w-[1100px]">
+<thead>
+<tr class="border-b border-white/[0.06] bg-white/[0.02] text-[11px] uppercase tracking-wider font-medium text-[#8b949e]">
+<th class="py-3 pl-4 pr-3">
+<button type="button" data-sort="name" class="sort-btn inline-flex items-center gap-1 hover:text-[#58a6ff] transition cursor-pointer">
+Item &amp; Code <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-right whitespace-nowrap">Qty</th>
+<th class="py-3 px-3 whitespace-nowrap">
+<button type="button" data-sort="dateBought" class="sort-btn inline-flex items-center gap-1 hover:text-[#58a6ff] transition cursor-pointer">
+Bought <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-right">
+<button type="button" data-sort="paid" class="sort-btn inline-flex items-center justify-end gap-1 hover:text-[#58a6ff] transition cursor-pointer ml-auto">
+Paid ($) <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-right">
+<button type="button" data-sort="sold" class="sort-btn inline-flex items-center justify-end gap-1 hover:text-[#58a6ff] transition cursor-pointer ml-auto">
+Sold ($) <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-right">
+<button type="button" data-sort="profit" class="sort-btn inline-flex items-center justify-end gap-1 hover:text-[#58a6ff] transition cursor-pointer ml-auto">
+Profit <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-right">
+<button type="button" data-sort="value" class="sort-btn inline-flex items-center justify-end gap-1 hover:text-[#58a6ff] transition cursor-pointer ml-auto">
+Market <span class="sort-indicator text-[#8b949e]">↕</span>
+</button>
+</th>
+<th class="py-3 px-3 text-center">Links</th>
+<th class="py-3 pl-3 pr-4 text-right">Actions</th>
+</tr>
+</thead>
+<tbody id="ledger-tbody" class="text-sm">
+<!-- Rows injected dynamically via JS -->
+</tbody>
+</table>
+</div>
+
+<!-- Grid view -->
+<div id="ledger-grid" class="hidden p-3 sm:p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"></div>
+
+<!-- Empty State -->
+<div id="empty-state" class="hidden py-14 px-6 text-center">
+<h3 id="empty-title" class="text-base font-semibold text-[#e6edf3]">Nothing in view</h3>
+<p class="text-sm text-[#8b949e] max-w-md mx-auto mt-1">
+Add a card or box with what you paid, or adjust your search and filter.
+</p>
+<div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+<button
+id="empty-add-btn"
+type="button"
+class="rounded-xl btn-primary text-[#0a0d12] font-semibold text-sm px-4 py-2 transition cursor-pointer"
+>
++ Add Item
+</button>
+<button
+id="empty-sample-btn"
+type="button"
+class="rounded-xl bg-[#171c25] hover:bg-[#232b36] border border-[#232b36] text-[#e6edf3] font-medium text-sm px-4 py-2 transition cursor-pointer"
+>
+Reset Demo
+</button>
+</div>
+</div>
+</section>
+</main>
+
+<!-- ADD / EDIT ITEM MODAL -->
+<div id="card-modal" class="fixed inset-0 z-50 hidden items-start sm:items-center justify-center bg-black/60 backdrop-blur-md p-4 overflow-y-auto">
+<div class="w-full max-w-2xl panel shadow-2xl overflow-hidden my-auto">
+<div class="flex items-center justify-between px-5 py-4 border-b border-[#232b36]">
+<div>
+<h3 id="modal-title" class="text-base font-bold text-[#e6edf3]">Add Item</h3>
+<p class="text-xs text-[#8b949e]">A card, box or anything else. Add a line each time you bought some, and each time you sold some.</p>
+</div>
+<button id="modal-close-btn" type="button" class="rounded-xl p-1.5 text-[#8b949e] hover:text-[#e6edf3] hover:bg-[#171c25] transition cursor-pointer" aria-label="Close">
+✕
+</button>
+</div>
+
+<form id="card-form" class="p-5 space-y-4" novalidate>
+<input type="hidden" id="edit-card-id" />
+<input type="hidden" id="input-product-id" />
+
+<!-- TCGplayer search -->
+<div class="relative">
+<label for="product-search" class="block text-xs font-medium text-[#e6edf3] mb-1">Find it on TCGplayer</label>
+<input
+id="product-search"
+type="text"
+autocomplete="off"
+spellcheck="false"
+role="combobox"
+aria-expanded="false"
+aria-controls="product-results"
+aria-autocomplete="list"
+placeholder="Card number or name, like OP10-119 or law manga"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm text-[#e6edf3] placeholder-[#8b949e]"
+/>
+<div id="product-results" role="listbox" class="hidden absolute z-20 left-0 right-0 mt-1 max-h-[24rem] overflow-y-auto rounded-xl border border-[#232b36] bg-[#0a0d12] shadow-2xl"></div>
+<div id="linked-product" class="hidden mt-2 flex items-center gap-3 rounded-xl border border-[#58a6ff]/40 bg-[#58a6ff]/5 p-2"></div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+<div class="sm:col-span-2">
+<label for="input-name" class="block text-xs font-medium text-[#e6edf3] mb-1">
+Name <span class="text-[#f85149]">*</span>
+</label>
+<input
+id="input-name"
+type="text"
+placeholder="e.g., Monkey.D.Luffy (Manga) or Shanks Illustration Box"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm text-[#e6edf3] placeholder-[#8b949e]"
+/>
+</div>
+<div>
+<label for="input-code" class="block text-xs font-medium text-[#e6edf3] mb-1">
+Code <span class="text-[#f85149]">*</span>
+</label>
+<input
+id="input-code"
+type="text"
+placeholder="e.g., OP05-119"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm font-mono text-[#e6edf3] placeholder-[#8b949e] uppercase"
+/>
+</div>
+</div>
+
+<div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5">
+<div>
+<label for="input-portfolio" class="block text-xs font-medium text-[#e6edf3] mb-1">Portfolio</label>
+<select
+id="input-portfolio"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm text-[#e6edf3] cursor-pointer"
+></select>
+</div>
+<div>
+<label for="input-manual-price" class="block text-xs font-medium text-[#e6edf3] mb-1">
+Your price ($) <span class="text-[#8b949e] font-normal">(optional)</span>
+</label>
+<input
+id="input-manual-price"
+type="number"
+min="0"
+step="0.01"
+placeholder="Uses TCGplayer"
+title="What one copy is worth. Leave blank to use the TCGplayer market price."
+class="clean-num w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm font-mono text-[#e6edf3] placeholder-[#8b949e] tabular-nums"
+/>
+</div>
+<div class="sm:col-span-2">
+<label for="input-notes" class="block text-xs font-medium text-[#e6edf3] mb-1">
+Notes <span class="text-[#8b949e] font-normal">(optional)</span>
+</label>
+<input
+id="input-notes"
+type="text"
+placeholder="e.g., Local trade or convention pickup"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm text-[#e6edf3] placeholder-[#8b949e]"
+/>
+</div>
+</div>
+
+<!-- Purchases -->
+<div class="rounded-xl bg-[#0a0d12] border border-[#232b36] p-4 space-y-3">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="text-xs font-semibold text-[#e6edf3]">Purchases</span>
+<div class="flex items-center gap-3">
+<button id="toggle-splitter-btn" type="button" class="text-xs font-medium text-[#8b949e] hover:text-[#e6edf3] cursor-pointer">Split a pack / box cost</button>
+<button id="add-purchase-btn" type="button" class="text-xs font-semibold text-[#58a6ff] hover:underline cursor-pointer">+ Add purchase</button>
+</div>
+</div>
+<div class="grid grid-cols-[3.75rem_minmax(0,1fr)_1.75rem] sm:grid-cols-[4.5rem_1fr_1fr_5.5rem_1.75rem] gap-2 text-[11px] text-[#8b949e]">
+<span>Qty</span><span>Price each ($)<span class="sm:hidden"> · date below</span></span><span class="hidden sm:block">Date bought</span><span class="hidden sm:block text-right">Total</span><span></span>
+</div>
+<div id="purchase-rows" class="space-y-2"></div>
+
+<!-- Optional Pack/Box Cost Splitter -->
+<div id="splitter-panel" class="hidden pt-3 border-t border-[#232b36] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+<div>
+<label for="split-sealed-cost" class="block text-[11px] font-medium text-[#8b949e] mb-1">Pack / Box Paid ($)</label>
+<input id="split-sealed-cost" type="number" min="0" step="0.01" placeholder="115.00" class="w-full rounded-xl bg-[#11151c] border border-[#232b36] px-2.5 py-1.5 text-xs font-mono text-[#e6edf3]" />
+</div>
+<div>
+<label for="split-hit-count" class="block text-[11px] font-medium text-[#8b949e] mb-1">Cards Sharing Cost</label>
+<input id="split-hit-count" type="number" min="1" step="1" value="2" class="w-full rounded-xl bg-[#11151c] border border-[#232b36] px-2.5 py-1.5 text-xs font-mono text-[#e6edf3]" />
+</div>
+<button id="apply-split-btn" type="button" class="rounded-xl btn-primary text-[#0a0d12] text-xs font-semibold py-2 px-3 transition cursor-pointer">
+Set price each
+</button>
+</div>
+</div>
+
+<!-- Sales -->
+<div class="rounded-xl bg-[#0a0d12] border border-[#232b36] p-4 space-y-3">
+<div class="flex flex-wrap items-center justify-between gap-2">
+<span class="text-xs font-semibold text-[#e6edf3]">Sales</span>
+<button id="add-sale-btn" type="button" class="text-xs font-semibold text-[#58a6ff] hover:underline cursor-pointer">+ Add sale</button>
+</div>
+<div id="sale-head" class="grid grid-cols-[3.75rem_minmax(0,1fr)_1.75rem] sm:grid-cols-[4.5rem_1fr_1fr_5.5rem_1.75rem] gap-2 text-[11px] text-[#8b949e]">
+<span>Qty</span><span>Price each ($)<span class="sm:hidden"> · date below</span></span><span class="hidden sm:block">Date sold</span><span class="hidden sm:block text-right">Total</span><span></span>
+</div>
+<div id="sale-rows" class="space-y-2"></div>
+<p id="sale-empty" class="text-xs text-[#8b949e]">Nothing sold yet. Use “+ Add sale” when you sell some.</p>
+</div>
+
+<!-- Live summary -->
+<div id="modal-summary" class="rounded-xl border border-[#232b36] px-4 py-3 text-xs font-mono tabular-nums text-[#8b949e] flex flex-wrap gap-x-4 gap-y-1"></div>
+<p id="modal-error" class="hidden text-xs font-medium text-[#f85149]"></p>
+
+<div class="flex items-center justify-end gap-2.5 pt-1">
+<button
+id="modal-cancel-btn"
+type="button"
+class="rounded-xl bg-[#171c25] hover:bg-[#232b36] text-[#e6edf3] font-medium text-sm px-4 py-2 transition cursor-pointer"
+>
+Cancel
+</button>
+<button
+type="submit"
+class="rounded-xl btn-primary text-[#0a0d12] font-semibold text-sm px-4 py-2 transition cursor-pointer"
+>
+Save
+</button>
+</div>
+</form>
+</div>
+</div>
+
+<!-- PORTFOLIO NAME MODAL (new / rename) -->
+<div id="name-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-md p-4">
+<form id="name-form" class="w-full max-w-sm panel shadow-2xl p-5 space-y-4">
+<h3 id="name-modal-title" class="text-base font-bold text-[#e6edf3]">New Portfolio</h3>
+<div>
+<label for="name-input" class="block text-xs font-medium text-[#e6edf3] mb-1">Portfolio name</label>
+<input
+id="name-input"
+type="text"
+maxlength="40"
+autocomplete="off"
+placeholder="e.g., Personal Collection, Flips, Sealed"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2 text-sm text-[#e6edf3] placeholder-[#8b949e]"
+/>
+<p id="name-error" class="hidden mt-1.5 text-xs text-[#f85149]"></p>
+</div>
+<div class="flex items-center justify-end gap-2.5 pt-1">
+<button id="name-cancel-btn" type="button" class="rounded-xl bg-[#171c25] hover:bg-[#232b36] text-[#e6edf3] font-medium text-sm px-3.5 py-2 transition cursor-pointer">
+Cancel
+</button>
+<button id="name-save-btn" type="submit" class="rounded-xl btn-primary text-[#0a0d12] font-semibold text-sm px-3.5 py-2 transition cursor-pointer">
+Create
+</button>
+</div>
+</form>
+</div>
+
+<!-- PASSCODE LOCK SCREEN -->
+<div id="lock-screen" class="fixed inset-0 z-[55] hidden items-center justify-center bg-[#0a0d12] p-4">
+<form id="lock-form" class="w-full max-w-sm panel shadow-2xl p-6 space-y-4 text-center">
+<img src="icons/icon-192.png" alt="" class="w-16 h-16 mx-auto rounded-2xl" />
+<div>
+<h2 class="text-lg font-bold text-[#e6edf3]">Enter your passcode</h2>
+<p class="mt-1 text-xs text-[#8b949e]">This ledger is private. You only need to enter it once on this device.</p>
+</div>
+<input
+id="lock-input"
+type="password"
+autocomplete="current-password"
+aria-label="Passcode"
+placeholder="Passcode"
+class="w-full rounded-xl bg-[#0a0d12] border border-[#232b36] focus:border-[#58a6ff] outline-none px-3 py-2.5 text-center text-base text-[#e6edf3] placeholder-[#8b949e]"
+/>
+<p id="lock-error" class="hidden text-xs font-medium text-[#f85149]"></p>
+<button type="submit" class="w-full rounded-xl btn-primary text-[#0a0d12] font-semibold text-sm px-4 py-2.5 transition cursor-pointer">
+Unlock
+</button>
+</form>
+</div>
+
+<!-- CONFIRMATION MODAL -->
+<div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-md p-4">
+<div class="w-full max-w-sm panel shadow-2xl p-5 space-y-4">
+<h3 id="confirm-title" class="text-base font-bold text-[#e6edf3]">Confirm Action</h3>
+<p id="confirm-message" class="text-sm text-[#8b949e]"></p>
+<div class="flex items-center justify-end gap-2.5 pt-1">
+<button id="confirm-cancel-btn" type="button" class="rounded-xl bg-[#171c25] hover:bg-[#232b36] text-[#e6edf3] font-medium text-sm px-3.5 py-2 transition cursor-pointer">
+Cancel
+</button>
+<button id="confirm-ok-btn" type="button" class="rounded-xl bg-[#f85149] hover:bg-[#e0433b] text-[#0a0d12] font-semibold text-sm px-3.5 py-2 transition cursor-pointer">
+Confirm
+</button>
+</div>
+</div>
+</div>
+
+<script>
+(function () {
+// The Google Sheet's Web App URL goes here (see google-sheet-script.gs for setup).
+// This public copy leaves it empty, which runs the site as a demo: sample items, a saved
+// price snapshot, and changes kept only in the visitor's browser.
+const API_URL = '';
+const DEMO = !API_URL;
+const DEMO_DATA = 'demo-data.json';
+const STORAGE_KEY = 'tcg_ledger_demo_v1';
+const OLD_STORAGE_KEYS = [];
+const ACTIVE_KEY = 'tcg_ledger_active_portfolio';
+const CHART_KEY = 'tcg_ledger_chart_metric';
+const VIEW_KEY = 'tcg_ledger_view';
+const CATALOG_KEY = 'tcg_ledger_catalog_v1';
+const PASSCODE_KEY = 'tcg_ledger_passcode';
+const ALL = '__all__';
+const DEFAULT_PORTFOLIO = 'Main';
+const MAX_NAME = 40;
+
+// Demo items. "ago" is days before today, so the demo always looks current.
+const DEMO_ITEMS = [
+{ portfolio: 'Singles', name: 'Nami (SP)', code: 'OP08-106', productId: '596918', notes: 'Long-term hold', purchases: [{ qty: 1, price: 610, ago: 71 }], sales: [] },
+{ portfolio: 'Singles', name: 'Trafalgar Law (Parallel)', code: 'OP01-002', productId: '454514', notes: '', purchases: [{ qty: 1, price: 455, ago: 40 }], sales: [] },
+{ portfolio: 'Singles', name: 'Shanks (Wanted Poster)', code: 'OP09-004', productId: '596927', notes: 'Sold one at a loss to fund a box', purchases: [{ qty: 2, price: 205, ago: 64 }], sales: [{ qty: 1, price: 180, ago: 22 }] },
+{ portfolio: 'Singles', name: 'Monkey.D.Luffy (Alternate Art)', code: 'OP05-119', productId: '530122', notes: 'Card show find', purchases: [{ qty: 1, price: 98, ago: 55 }], sales: [] },
+{ portfolio: 'Singles', name: 'Yamato (Parallel)', code: 'OP01-121', productId: '454669', notes: '', purchases: [{ qty: 3, price: 74, ago: 49 }], sales: [{ qty: 1, price: 105, ago: 17 }] },
+{ portfolio: 'Singles', name: 'Sabo (Wanted Poster)', code: 'OP13-120', productId: '657414', notes: 'Quick flip', purchases: [{ qty: 1, price: 60, ago: 33 }], sales: [{ qty: 1, price: 92, ago: 12 }] },
+{ portfolio: 'Singles', name: 'Boa Hancock (Parallel)', code: 'OP01-078', productId: '454609', notes: 'Bought on two different days', purchases: [{ qty: 2, price: 48, ago: 60 }, { qty: 1, price: 55, ago: 36 }], sales: [{ qty: 1, price: 70, ago: 26 }, { qty: 1, price: 62, ago: 9 }] },
+{ portfolio: 'Sealed', name: 'Carrying On His Will Booster Box', code: 'OP13', productId: '628352', notes: '', purchases: [{ qty: 2, price: 310, ago: 67 }, { qty: 1, price: 345, ago: 30 }], sales: [{ qty: 1, price: 400, ago: 14 }] },
+{ portfolio: 'Sealed', name: 'Emperors in the New World Booster Box', code: 'OP09', productId: '563834', notes: 'Keeping sealed', purchases: [{ qty: 1, price: 480, ago: 45 }], sales: [] },
+{ portfolio: 'Sealed', name: 'Heroines Edition Box', code: 'EB03', productId: '666891', notes: '', purchases: [{ qty: 2, price: 240, ago: 38 }], sales: [{ qty: 1, price: 290, ago: 6 }] },
+{ portfolio: 'Sealed', name: 'Awakening of the New Era Booster Pack', code: 'OP05', productId: '498733', notes: '', purchases: [{ qty: 10, price: 24, ago: 52 }], sales: [{ qty: 4, price: 34, ago: 28 }, { qty: 2, price: 30, ago: 3 }] }
+];
+
+let state = {
+items: [],
+portfolios: [DEFAULT_PORTFOLIO],
+active: DEFAULT_PORTFOLIO,
+search: '',
+filter: 'all',
+chartMetric: 'profit',
+view: 'list',
+expanded: new Set(),
+products: {},
+priceHistory: {},
+catalogUpdatedAt: '',
+sort: { key: 'dateBought', dir: 'desc' }
+};
+
+// The full TCGplayer card list, for search. Loaded from the sheet once a day and kept in this browser.
+let catalog = null;
+let catalogPromise = null;
+
+let loading = false;
+let pendingSyncs = 0;
+let syncQueue = Promise.resolve();
+let migrating = false;
+
+const $ = id => document.getElementById(id);
+const els = {
+tbody: $('ledger-tbody'),
+emptyState: $('empty-state'),
+emptyTitle: $('empty-title'),
+tableCountLabel: $('table-count-label'),
+searchInput: $('search-input'),
+sortSelect: $('sort-select'),
+resetFiltersBtn: $('btn-reset-filters'),
+syncStatus: $('sync-status'),
+clearBtn: $('btn-clear-all'),
+kpiTotalPaid: $('kpi-total-paid'),
+kpiTotalSold: $('kpi-total-sold'),
+kpiSoldSub: $('kpi-sold-sub'),
+kpiTotalProfit: $('kpi-total-profit'),
+kpiProfitMargin: $('kpi-profit-margin'),
+kpiCardsTracked: $('kpi-cards-tracked'),
+kpiTrackedSub: $('kpi-tracked-sub'),
+kpiValue: $('kpi-value'),
+kpiValueSub: $('kpi-value-sub'),
+tableWrap: $('ledger-table-wrap'),
+grid: $('ledger-grid'),
+productSearch: $('product-search'),
+productResults: $('product-results'),
+linkedProduct: $('linked-product'),
+inputProductId: $('input-product-id'),
+inputManualPrice: $('input-manual-price'),
+lockScreen: $('lock-screen'),
+lockForm: $('lock-form'),
+lockInput: $('lock-input'),
+lockError: $('lock-error'),
+lockBtn: $('btn-lock'),
+// Chart
+chartTitle: $('chart-title'),
+chartHeadlineStat: $('chart-headline-stat'),
+chartSubtitle: $('chart-subtitle'),
+chartLegend: $('chart-legend'),
+chartWrap: $('chart-wrap'),
+chartSvg: $('chart-svg'),
+chartTooltip: $('chart-tooltip'),
+chartEmpty: $('chart-empty'),
+// Portfolios
+portfolioTabs: $('portfolio-tabs'),
+newPortfolioBtn: $('btn-new-portfolio'),
+renamePortfolioBtn: $('btn-rename-portfolio'),
+deletePortfolioBtn: $('btn-delete-portfolio'),
+nameModal: $('name-modal'),
+nameModalTitle: $('name-modal-title'),
+nameForm: $('name-form'),
+nameInput: $('name-input'),
+nameError: $('name-error'),
+nameCancelBtn: $('name-cancel-btn'),
+nameSaveBtn: $('name-save-btn'),
+// Item modal
+cardModal: $('card-modal'),
+modalTitle: $('modal-title'),
+cardForm: $('card-form'),
+editCardId: $('edit-card-id'),
+inputName: $('input-name'),
+inputCode: $('input-code'),
+inputPortfolio: $('input-portfolio'),
+inputNotes: $('input-notes'),
+purchaseRows: $('purchase-rows'),
+saleRows: $('sale-rows'),
+saleHead: $('sale-head'),
+saleEmpty: $('sale-empty'),
+addPurchaseBtn: $('add-purchase-btn'),
+addSaleBtn: $('add-sale-btn'),
+modalSummary: $('modal-summary'),
+modalError: $('modal-error'),
+toggleSplitterBtn: $('toggle-splitter-btn'),
+splitterPanel: $('splitter-panel'),
+splitSealedCost: $('split-sealed-cost'),
+splitHitCount: $('split-hit-count'),
+applySplitBtn: $('apply-split-btn'),
+// Confirm Modal
+confirmModal: $('confirm-modal'),
+confirmTitle: $('confirm-title'),
+confirmMessage: $('confirm-message'),
+confirmCancelBtn: $('confirm-cancel-btn'),
+confirmOkBtn: $('confirm-ok-btn'),
+// File Import
+fileImportInput: $('file-import-input')
+};
+
+/* ---------- Dates & formatting ---------- */
+
+function getTodayIsoDate() {
+const now = new Date();
+const year = now.getFullYear();
+const month = String(now.getMonth() + 1).padStart(2, '0');
+const day = String(now.getDate()).padStart(2, '0');
+return `${year}-${month}-${day}`;
+}
+
+function normalizeDateBought(raw) {
+if (!raw) return '';
+const str = String(raw).trim();
+if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+const parsed = new Date(str);
+if (!Number.isNaN(parsed.getTime())) {
+const y = parsed.getUTCFullYear();
+const m = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+const d = String(parsed.getUTCDate()).padStart(2, '0');
+return `${y}-${m}-${d}`;
+}
+return '';
+}
+
+function dateTs(iso) {
+const normalized = normalizeDateBought(iso);
+if (!normalized) return null;
+const [y, m, d] = normalized.split('-').map(Number);
+return Date.UTC(y, m - 1, d);
+}
+
+function fmtTs(ts, withYear = true) {
+const opts = { month: 'short', day: 'numeric', timeZone: 'UTC' };
+if (withYear) opts.year = 'numeric';
+return new Date(ts).toLocaleDateString('en-US', opts);
+}
+
+function fmtTsNumeric(ts) {
+const d = new Date(ts);
+return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+}
+
+function fmtShortDate(iso, withYear = true) {
+const ts = dateTs(iso);
+return ts === null ? '' : fmtTs(ts, withYear);
+}
+
+function fmtCurrency(num, showPlus = false) {
+const val = Number.isFinite(num) ? num : 0;
+const absStr = Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+if (val < 0 && absStr !== '0.00') return `-$${absStr}`;
+if (showPlus && val > 0 && absStr !== '0.00') return `+$${absStr}`;
+return `$${absStr}`;
+}
+
+function fmtPercent(pct) {
+if (!Number.isFinite(pct)) return '0.0%';
+const sign = pct > 0 ? '+' : '';
+return `${sign}${pct.toFixed(1)}%`;
+}
+
+function profitTextClass(val, isNone = false) {
+if (isNone || Math.abs(val) < 0.005) return 'text-[#8b949e]';
+return val > 0 ? 'text-[#3fb950]' : 'text-[#f85149]';
+}
+
+function escapeHtml(str) {
+return String(str ?? '')
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#39;');
+}
+
+function plural(n, word, many) {
+return `${n} ${n === 1 ? word : (many || `${word}s`)}`;
+}
+
+function buildTcgQuickLink(code) {
+const query = encodeURIComponent(String(code || '').trim().toUpperCase());
+return `https://www.tcgplayer.com/search/one-piece-card-game/product?q=${query}`;
+}
+
+function showToast(message) {
+const container = $('toast-container');
+const toast = document.createElement('div');
+toast.className = 'pointer-events-auto rounded-2xl border border-white/[0.08] bg-[#11151c]/90 backdrop-blur-md text-[#e6edf3] px-4 py-3 text-xs sm:text-sm font-medium shadow-2xl transition-all duration-200';
+toast.textContent = message;
+container.appendChild(toast);
+setTimeout(() => {
+toast.style.opacity = '0';
+setTimeout(() => toast.remove(), 200);
+}, 3200);
+}
+
+/* ---------- Data shape ---------- */
+
+function newId(prefix = 'i') {
+return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function cleanName(raw) {
+return String(raw === null || raw === undefined ? '' : raw).trim().slice(0, MAX_NAME);
+}
+
+function sameName(a, b) {
+return cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+}
+
+function findPortfolio(name) {
+return state.portfolios.find(p => sameName(p, name)) || null;
+}
+
+function parseOptionalPrice(raw) {
+if (raw === null || raw === undefined || raw === '') return null;
+const n = Number(raw);
+if (!Number.isFinite(n) || n < 0) return null;
+return n;
+}
+
+function normalizeTx(raw) {
+raw = raw || {};
+return {
+id: String(raw.id || newId('t')),
+qty: Math.max(1, Math.round(Number(raw.qty) || 1)),
+price: Math.max(0, Number(raw.price) || 0),
+date: normalizeDateBought(raw.date)
+};
+}
+
+function normalizeItem(raw, fallbackPortfolio) {
+raw = raw || {};
+return {
+id: String(raw.id || newId('i')),
+portfolio: cleanName(raw.portfolio) || fallbackPortfolio || DEFAULT_PORTFOLIO,
+name: String(raw.name || '').trim(),
+code: String(raw.code || '').trim().toUpperCase(),
+notes: String(raw.notes || ''),
+productId: String(raw.productId || '').replace(/\D/g, ''),
+manualPrice: parseOptionalPrice(raw.manualPrice),
+purchases: (Array.isArray(raw.purchases) ? raw.purchases : []).map(normalizeTx),
+sales: (Array.isArray(raw.sales) ? raw.sales : []).map(normalizeTx)
+};
+}
+
+// Old format: one row per copy. Copies with the same portfolio, name and code become one item;
+// copies bought (or sold) on the same day at the same price become one line with a quantity.
+function convertLegacyCards(rawCards, fallbackPortfolio) {
+const groups = new Map();
+const order = [];
+const addTx = (list, idBase, price, date) => {
+const same = list.find(t => t.price === price && t.date === date);
+if (same) same.qty += 1;
+else list.push({ id: `${idBase}-${list.length}`, qty: 1, price, date });
+};
+(Array.isArray(rawCards) ? rawCards : []).forEach((raw, idx) => {
+const portfolio = cleanName(raw.portfolio) || fallbackPortfolio || DEFAULT_PORTFOLIO;
+const name = String(raw.name ?? raw.characterName ?? '').trim();
+const code = String(raw.code ?? raw.cardCode ?? '').trim().toUpperCase();
+if (!name && !code) return;
+const paid = Math.max(0, Number(raw.paid ?? raw.priceBought ?? raw.paidEach) || 0);
+const sold = parseOptionalPrice(raw.sold ?? raw.priceSold ?? raw.market);
+const notes = String(raw.notes || '').trim();
+const key = [portfolio.toLowerCase(), name.toLowerCase(), code.toLowerCase()].join('|');
+let item = groups.get(key);
+if (!item) {
+item = { id: `i-${raw.id ? String(raw.id) : idx}`, portfolio, name, code, notes: [], purchases: [], sales: [] };
+groups.set(key, item);
+order.push(item);
+}
+if (notes && !item.notes.includes(notes)) item.notes.push(notes);
+addTx(item.purchases, `${item.id}-b`, paid, normalizeDateBought(raw.dateBought ?? raw.date_bought));
+if (sold !== null) addTx(item.sales, `${item.id}-s`, sold, normalizeDateBought(raw.dateSold ?? raw.date_sold));
+});
+return order.map(item => Object.assign({}, item, { notes: item.notes.join(' · ') }));
+}
+
+// Replace all items and portfolios, keeping every item tied to a listed portfolio.
+function setData(rawItems, rawPortfolios) {
+const items = (Array.isArray(rawItems) ? rawItems : []).map(x => normalizeItem(x, DEFAULT_PORTFOLIO));
+const portfolios = [];
+const add = raw => {
+const name = cleanName(raw && typeof raw === 'object' ? raw.name : raw);
+if (!name) return null;
+const existing = portfolios.find(p => sameName(p, name));
+if (existing) return existing;
+portfolios.push(name);
+return name;
+};
+(Array.isArray(rawPortfolios) ? rawPortfolios : []).forEach(add);
+items.forEach(x => { x.portfolio = add(x.portfolio) || add(DEFAULT_PORTFOLIO); });
+if (!portfolios.length) portfolios.push(DEFAULT_PORTFOLIO);
+state.items = items;
+state.portfolios = portfolios;
+ensureValidActive();
+}
+
+function ensureValidActive() {
+if (state.active === ALL) {
+if (state.portfolios.length < 2) state.active = state.portfolios[0];
+return;
+}
+state.active = findPortfolio(state.active) || state.portfolios[0];
+}
+
+function itemsInScope() {
+if (state.active === ALL) return state.items;
+return state.items.filter(x => x.portfolio === state.active);
+}
+
+/* ---------- TCGplayer products ---------- */
+
+function productImage(id, size = 200) {
+return `https://tcgplayer-cdn.tcgplayer.com/product/${encodeURIComponent(id)}_${size}w.jpg`;
+}
+
+function productPage(id) {
+return `https://www.tcgplayer.com/product/${encodeURIComponent(id)}`;
+}
+
+function ebaySoldLink(item) {
+const words = `${item.name} ${item.code} one piece`.replace(/\s+/g, ' ').trim();
+return `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(words)}&LH_Sold=1&LH_Complete=1`;
+}
+
+// Details for a linked product: today's catalog if loaded, otherwise what the sheet sent with the items.
+function productInfo(id) {
+if (!id) return null;
+if (catalog && catalog.byId.has(id)) return catalog.byId.get(id);
+return state.products[id] || null;
+}
+
+function thumbHtml(item, sizeClass) {
+if (item.productId) {
+return `<img src="${productImage(item.productId)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:this.className,textContent:'?'}))"
+class="${sizeClass} object-cover rounded bg-[#0a0d12] border border-[#232b36] shrink-0" />`;
+}
+return `<span class="${sizeClass} rounded bg-[#0a0d12] border border-dashed border-[#232b36] shrink-0 inline-flex items-center justify-center text-[10px] font-mono text-[#8b949e] text-center leading-tight p-0.5 overflow-hidden break-all">${escapeHtml(item.code || '?')}</span>`;
+}
+
+// Every number shown for an item comes from here. Profit uses the average cost of every copy bought.
+function itemMetrics(item) {
+let qtyBought = 0;
+let paid = 0;
+let qtySold = 0;
+let revenue = 0;
+let firstBuyTs = null;
+let lastSaleTs = null;
+item.purchases.forEach(p => {
+qtyBought += p.qty;
+paid += p.qty * p.price;
+const ts = dateTs(p.date);
+if (ts !== null && (firstBuyTs === null || ts < firstBuyTs)) firstBuyTs = ts;
+});
+item.sales.forEach(s => {
+qtySold += s.qty;
+revenue += s.qty * s.price;
+const ts = dateTs(s.date);
+if (ts !== null && (lastSaleTs === null || ts > lastSaleTs)) lastSaleTs = ts;
+});
+const avg = qtyBought ? paid / qtyBought : 0;
+const costOfSold = qtySold * avg;
+const hasSales = qtySold > 0;
+const held = qtyBought - qtySold;
+const info = productInfo(item.productId);
+const tcgPrice = info && Number.isFinite(info.market) ? info.market : null;
+const unitPrice = item.manualPrice !== null && item.manualPrice !== undefined ? item.manualPrice : tcgPrice;
+const priceSource = item.manualPrice !== null && item.manualPrice !== undefined ? 'yours' : tcgPrice !== null ? 'tcgplayer' : null;
+const heldQty = Math.max(0, held);
+const marketValue = unitPrice === null ? null : heldQty * unitPrice;
+return {
+info,
+unitPrice,
+priceSource,
+marketValue,
+unrealized: marketValue === null ? null : marketValue - heldQty * avg,
+qtyBought,
+qtySold,
+held,
+paid,
+revenue,
+avg,
+costOfSold,
+hasSales,
+profit: hasSales ? revenue - costOfSold : null,
+firstBuyTs,
+lastSaleTs,
+saleProfit: s => s.qty * (s.price - avg)
+};
+}
+
+/* ---------- Modals ---------- */
+
+function showModal(el) {
+el.classList.remove('hidden');
+el.classList.add('flex');
+}
+
+function hideModal(el) {
+el.classList.add('hidden');
+el.classList.remove('flex');
+}
+
+function isModalOpen() {
+return [els.cardModal, els.nameModal, els.confirmModal, els.lockScreen].some(m => !m.classList.contains('hidden'));
+}
+
+function closeConfirm() {
+hideModal(els.confirmModal);
+els.confirmOkBtn.onclick = null;
+els.confirmCancelBtn.onclick = null;
+}
+
+function askConfirm(title, message, onConfirm) {
+els.confirmTitle.textContent = title;
+els.confirmMessage.textContent = message;
+showModal(els.confirmModal);
+els.confirmCancelBtn.onclick = closeConfirm;
+els.confirmOkBtn.onclick = () => {
+closeConfirm();
+onConfirm();
+};
+}
+
+let nameModalHandler = null;
+
+function openNameModal(title, initial, saveLabel, onSave) {
+els.nameModalTitle.textContent = title;
+els.nameSaveBtn.textContent = saveLabel;
+els.nameInput.value = initial || '';
+els.nameError.classList.add('hidden');
+nameModalHandler = onSave;
+showModal(els.nameModal);
+els.nameInput.focus();
+els.nameInput.select();
+}
+
+function closeNameModal() {
+hideModal(els.nameModal);
+nameModalHandler = null;
+}
+
+/* ---------- Saving & syncing ---------- */
+
+// This device's copy, so the ledger opens instantly and works offline. Price history is kept too,
+// so the Market Value chart can draw before the sheet answers.
+function writeLocalCache() {
+try {
+localStorage.setItem(STORAGE_KEY, JSON.stringify({
+items: state.items,
+portfolios: state.portfolios,
+products: state.products,
+priceHistory: state.priceHistory
+}));
+} catch (err) {
+console.error('Failed saving local cache:', err);
+}
+}
+
+function readLocalCache() {
+try {
+const raw = localStorage.getItem(STORAGE_KEY);
+if (raw) {
+const parsed = JSON.parse(raw);
+if (Array.isArray(parsed.items)) {
+setData(parsed.items, parsed.portfolios);
+if (parsed.products && typeof parsed.products === 'object') state.products = parsed.products;
+if (parsed.priceHistory && typeof parsed.priceHistory === 'object') state.priceHistory = parsed.priceHistory;
+return true;
+}
+}
+for (const key of OLD_STORAGE_KEYS) {
+const old = localStorage.getItem(key);
+if (!old) continue;
+const parsed = JSON.parse(old);
+if (Array.isArray(parsed.cards)) {
+setData(convertLegacyCards(parsed.cards), parsed.portfolios || []);
+return true;
+}
+}
+} catch (err) {
+console.error('Failed loading local state:', err);
+}
+return false;
+}
+
+function savePref(key, value) {
+try {
+localStorage.setItem(key, value);
+} catch (err) {
+/* not important */
+}
+}
+
+function readPref(key) {
+try {
+return localStorage.getItem(key);
+} catch (err) {
+return null;
+}
+}
+
+function setSyncStatus(kind) {
+const styles = {
+local: ['Demo', 'text-[#8b949e]', 'bg-[#58a6ff]', 'Demo: changes are saved in this browser only'],
+loading: ['Loading…', 'text-[#8b949e]', 'bg-[#58a6ff]', 'Loading from the sheet'],
+saving: ['Saving…', 'text-[#8b949e]', 'bg-[#58a6ff]', 'Saving to the sheet'],
+synced: ['Synced', 'text-[#8b949e]', 'bg-[#3fb950]', 'Up to date with the sheet. Click to reload.'],
+locked: ['Locked', 'text-[#8b949e]', 'bg-[#8b949e]', 'Enter the passcode to open the ledger.'],
+outdated: ['Sheet script needs updating', 'text-[#f85149]', 'bg-[#f85149]', 'Changes can’t be saved until the Google Sheet script is updated.'],
+error: ['Sync failed · retry', 'text-[#f85149]', 'bg-[#f85149]', 'Could not reach the sheet. Click to try again.']
+};
+const [label, textClass, dotClass, title] = styles[kind] || styles.local;
+// On phones only the colored dot shows; the words appear on wider screens (and in the tooltip).
+els.syncStatus.innerHTML = `<span class="inline-block w-2 h-2 rounded-full ${dotClass} shadow-[0_0_8px_currentColor]"></span><span class="hidden md:inline">${label}</span>`;
+els.syncStatus.className = `inline-flex items-center justify-center gap-1.5 text-xs font-medium min-w-[2.25rem] h-9 px-3 rounded-full bg-white/[0.04] ring-1 ring-white/[0.06] hover:bg-white/[0.08] ${textClass} transition cursor-pointer whitespace-nowrap`;
+els.syncStatus.title = title;
+}
+
+function applyServerData(data) {
+if (!data || data.ok === false || !Array.isArray(data.items)) {
+throw new Error((data && data.error) || 'Unexpected reply from the sheet');
+}
+setData(data.items, data.portfolios);
+if (data.products && typeof data.products === 'object') state.products = data.products;
+if (data.priceHistory && typeof data.priceHistory === 'object') state.priceHistory = data.priceHistory;
+if (typeof data.catalogUpdatedAt === 'string') state.catalogUpdatedAt = data.catalogUpdatedAt;
+writeLocalCache();
+renderAll();
+// A newer day of TCGplayer prices is out: refresh the card list in the background.
+if (data.catalogStale || (catalog && state.catalogUpdatedAt && catalog.updatedAt !== state.catalogUpdatedAt)) {
+ensureCatalog(true).then(renderAll).catch(err => console.error('Card list refresh failed:', err));
+}
+}
+
+/* ---------- Card list (catalog) for search ---------- */
+
+function searchText(s) {
+return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function indexCatalog(raw) {
+const sets = raw.sets || {};
+const list = (raw.products || []).map(r => {
+const [id, name, number, rarity, groupId, market] = r;
+const set = sets[groupId] || ['', ''];
+const hay = searchText(`${name} ${number} ${rarity} ${set[0]} ${set[1]}`);
+return {
+id: String(id),
+name: String(name),
+number: String(number || ''),
+rarity: String(rarity || ''),
+set: set[0],
+setCode: set[1],
+market: market === null || market === '' || market === undefined ? null : Number(market),
+hay,
+compact: hay.replace(/ /g, ''),
+numberCompact: searchText(number).replace(/ /g, '')
+};
+});
+return { updatedAt: raw.updatedAt || '', list, byId: new Map(list.map(p => [p.id, p])) };
+}
+
+function readCachedCatalog() {
+try {
+const raw = localStorage.getItem(CATALOG_KEY);
+if (raw) catalog = indexCatalog(JSON.parse(raw));
+} catch (err) {
+console.error('Cached card list unreadable:', err);
+}
+}
+
+// Downloads the card list from the sheet, or the saved snapshot in the demo.
+function ensureCatalog(force = false) {
+if (catalog && !force && (!state.catalogUpdatedAt || catalog.updatedAt === state.catalogUpdatedAt)) return Promise.resolve(catalog);
+if (catalogPromise) return catalogPromise;
+catalogPromise = fetch(DEMO ? DEMO_DATA : `${API_URL}?action=catalog`, { cache: 'no-store' })
+.then(res => {
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+return res.json();
+})
+.then(raw => {
+if (!raw || raw.ok === false || !Array.isArray(raw.products)) throw new Error((raw && raw.error) || 'Unexpected reply');
+catalog = indexCatalog(raw);
+state.catalogUpdatedAt = catalog.updatedAt;
+try {
+localStorage.setItem(CATALOG_KEY, JSON.stringify({ updatedAt: raw.updatedAt, sets: raw.sets, products: raw.products }));
+} catch (err) {
+/* too big for this browser's storage */
+}
+return catalog;
+})
+.finally(() => {
+catalogPromise = null;
+});
+return catalogPromise;
+}
+
+// Every typed word must match; exact card numbers first, then names that start with the first word.
+function searchCatalog(query, limit = 40) {
+const terms = searchText(query).split(' ').filter(Boolean);
+if (!terms.length || !catalog) return { results: [], total: 0 };
+const joined = terms.join('');
+const hits = [];
+for (const p of catalog.list) {
+if (terms.every(t => p.hay.includes(t) || p.compact.includes(t)) || (joined.length >= 4 && p.numberCompact === joined)) hits.push(p);
+}
+const rank = p => {
+if (p.numberCompact && p.numberCompact === joined) return 0;
+if (p.numberCompact && p.numberCompact.startsWith(joined)) return 1;
+if (searchText(p.name).startsWith(terms[0])) return 2;
+return 3;
+};
+hits.sort((a, b) => rank(a) - rank(b) || a.number.localeCompare(b.number) || (b.market ?? -1) - (a.market ?? -1));
+return { results: hits.slice(0, limit), total: hits.length };
+}
+
+// Every request carries this device's passcode in the request body (never in the address).
+async function postAction(action, payload) {
+const res = await fetch(API_URL, {
+method: 'POST',
+headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+body: JSON.stringify(Object.assign({ action, key: readPasscode() }, payload))
+});
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+const data = await res.json();
+if (!data || data.ok === false) {
+const err = new Error((data && data.error) || 'Sheet error');
+err.locked = !!(data && data.locked);
+throw err;
+}
+return data;
+}
+
+/* ---------- Passcode lock ---------- */
+
+function readPasscode() {
+return readPref(PASSCODE_KEY) || '';
+}
+
+// Hides everything and forgets this device's copy of the ledger until the right passcode is entered.
+function lockDevice(message) {
+try {
+localStorage.removeItem(PASSCODE_KEY);
+localStorage.removeItem(STORAGE_KEY);
+OLD_STORAGE_KEYS.forEach(k => localStorage.removeItem(k));
+} catch (err) {
+/* nothing stored */
+}
+state.items = [];
+state.products = {};
+state.priceHistory = {};
+state.portfolios = [DEFAULT_PORTFOLIO];
+state.active = DEFAULT_PORTFOLIO;
+[els.cardModal, els.nameModal, els.confirmModal].forEach(hideModal);
+renderAll();
+setSyncStatus('locked');
+els.lockError.textContent = message || '';
+els.lockError.classList.toggle('hidden', !message);
+els.lockInput.value = '';
+showModal(els.lockScreen);
+setTimeout(() => els.lockInput.focus(), 50);
+}
+
+els.lockForm.addEventListener('submit', e => {
+e.preventDefault();
+const code = els.lockInput.value.trim();
+if (!code) {
+els.lockError.textContent = 'Enter your passcode.';
+els.lockError.classList.remove('hidden');
+return;
+}
+savePref(PASSCODE_KEY, code);
+els.lockError.classList.add('hidden');
+hideModal(els.lockScreen);
+loadState();
+});
+
+els.lockBtn.addEventListener('click', () => {
+askConfirm('Lock This Device?', "The ledger will be hidden on this device until the passcode is entered again. Nothing is deleted from your sheet.", () => lockDevice(''));
+});
+
+// Saves locally right away, then sends the change to the sheet. Changes go one at a time, in order.
+function syncAction(action, payload) {
+writeLocalCache();
+if (!API_URL) return Promise.resolve();
+pendingSyncs += 1;
+setSyncStatus('saving');
+syncQueue = syncQueue.then(async () => {
+try {
+const data = await postAction(action, payload);
+pendingSyncs -= 1;
+if (pendingSyncs === 0) {
+applyServerData(data);
+setSyncStatus('synced');
+}
+} catch (err) {
+pendingSyncs -= 1;
+console.error('Sheet sync failed:', err);
+if (err.locked) {
+lockDevice('Your passcode is missing or has changed. Enter it to keep going.');
+return;
+}
+setSyncStatus('error');
+showToast(`Sheet sync failed: ${err.message}. This change may be lost when the page reloads.`);
+}
+});
+return syncQueue;
+}
+
+async function loadState() {
+if (DEMO) {
+setSyncStatus('local');
+try {
+await ensureCatalog();
+if (localHasData) renderAll();
+else loadDemo();
+} catch (err) {
+console.error('Demo data failed to load:', err);
+showToast('The demo data could not load. Try reloading the page.');
+}
+return;
+}
+if (loading || pendingSyncs > 0 || migrating) return;
+loading = true;
+setSyncStatus('loading');
+try {
+let data;
+try {
+data = await postAction('getState', {});
+} catch (err) {
+// A sheet script from before the passcode doesn't know getState: read it the old way.
+if (err.locked || !/Unknown action/.test(err.message)) throw err;
+const res = await fetch(API_URL, { cache: 'no-store' });
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+data = await res.json();
+}
+if (data && !Array.isArray(data.items) && Array.isArray(data.cards)) {
+// The sheet is still running the older script: show the data, but saving won't work yet.
+setData(convertLegacyCards(data.cards), data.portfolios);
+renderAll();
+setSyncStatus('outdated');
+showToast('Your Google Sheet script needs the latest update before changes can be saved.');
+return;
+}
+if (pendingSyncs > 0) return;
+if (Array.isArray(data.items) && !data.items.length && Array.isArray(data.legacyCards) && data.legacyCards.length) {
+migrateLegacy(data);
+return;
+}
+applyServerData(data);
+setSyncStatus('synced');
+} catch (err) {
+console.error('Failed loading from the sheet:', err);
+if (err.locked) {
+lockDevice(readPasscode() ? "That passcode didn't work. Try again." : '');
+return;
+}
+setSyncStatus('error');
+showToast('Could not load from the sheet. Showing the copy saved in this browser.');
+} finally {
+loading = false;
+}
+}
+
+// First load after updating the script: turn the old one-row-per-copy cards into items.
+function migrateLegacy(data) {
+migrating = true;
+const items = convertLegacyCards(data.legacyCards);
+setData(items, data.portfolios);
+renderAll();
+const copies = data.legacyCards.length;
+syncAction('replaceAll', { portfolios: state.portfolios, items: state.items, archiveLegacy: true }).then(() => {
+migrating = false;
+showToast(`Converted ${plural(copies, 'card')} into ${plural(state.items.length, 'item')}`);
+});
+}
+
+/* ---------- Search, filter, sort ---------- */
+
+function getFilteredAndSortedItems() {
+const q = state.search.trim().toLowerCase();
+const filtered = itemsInScope().filter(item => {
+const m = itemMetrics(item);
+if (state.filter === 'sold' && !m.hasSales) return false;
+if (state.filter === 'holding' && m.held <= 0) return false;
+if (!q) return true;
+const dates = item.purchases.concat(item.sales).map(t => t.date).join(' ');
+const info = m.info ? `${m.info.name} ${m.info.rarity} ${m.info.set}` : '';
+return `${item.name} ${item.code} ${item.notes} ${item.portfolio} ${dates} ${info}`.toLowerCase().includes(q);
+});
+
+const { key, dir } = state.sort;
+const mult = dir === 'asc' ? 1 : -1;
+filtered.sort((a, b) => {
+if (key === 'name') return a.name.localeCompare(b.name) * mult;
+const ma = itemMetrics(a);
+const mb = itemMetrics(b);
+if (key === 'dateBought') {
+if (ma.firstBuyTs === null && mb.firstBuyTs === null) return a.name.localeCompare(b.name);
+if (ma.firstBuyTs === null) return 1;
+if (mb.firstBuyTs === null) return -1;
+if (ma.firstBuyTs !== mb.firstBuyTs) return (ma.firstBuyTs - mb.firstBuyTs) * mult;
+return a.name.localeCompare(b.name);
+}
+if (key === 'profit') return ((ma.hasSales ? ma.profit : -Infinity) - (mb.hasSales ? mb.profit : -Infinity)) * mult || 0;
+if (key === 'sold') return ((ma.hasSales ? ma.revenue : -1) - (mb.hasSales ? mb.revenue : -1)) * mult;
+if (key === 'value') return ((ma.marketValue ?? -1) - (mb.marketValue ?? -1)) * mult;
+return (ma.paid - mb.paid) * mult;
+});
+return filtered;
+}
+
+/* ---------- Rendering ---------- */
+
+function renderPortfolioBar() {
+const counts = {};
+state.items.forEach(x => { counts[x.portfolio] = (counts[x.portfolio] || 0) + 1; });
+
+const tab = (value, label, count) => {
+const isActive = state.active === value;
+const cls = isActive
+? 'bg-[#58a6ff]/15 text-[#79b8ff] ring-[#58a6ff]/40'
+: 'bg-white/[0.03] text-[#c9d1d9] ring-white/[0.06] hover:bg-white/[0.07] hover:text-[#e6edf3]';
+const countCls = isActive ? 'bg-[#58a6ff]/20 text-[#79b8ff]' : 'bg-white/[0.06] text-[#8b949e]';
+return `<button type="button" role="tab" aria-selected="${isActive}" data-portfolio="${escapeHtml(value)}"
+class="shrink-0 inline-flex items-center gap-2 rounded-full ring-1 pl-3.5 pr-1.5 py-1.5 text-sm font-medium transition cursor-pointer max-w-[16rem] ${cls}">
+<span class="truncate">${escapeHtml(label)}</span>
+<span class="tabular-nums text-[11px] rounded-full px-1.5 py-px ${countCls}">${count}</span>
+</button>`;
+};
+
+let html = state.portfolios.map(p => tab(p, p, counts[p] || 0)).join('');
+if (state.portfolios.length > 1) html += tab(ALL, 'All Portfolios', state.items.length);
+els.portfolioTabs.innerHTML = html;
+
+const isAll = state.active === ALL;
+els.renamePortfolioBtn.classList.toggle('hidden', isAll);
+els.deletePortfolioBtn.classList.toggle('hidden', isAll);
+els.clearBtn.textContent = isAll ? 'Clear All' : 'Clear Portfolio';
+}
+
+function renderKPIs() {
+let paid = 0;
+let revenue = 0;
+let costOfSold = 0;
+let copies = 0;
+let sold = 0;
+let value = 0;
+let unrealized = 0;
+let unpriced = 0;
+const scope = itemsInScope();
+scope.forEach(item => {
+const m = itemMetrics(item);
+paid += m.paid;
+revenue += m.revenue;
+costOfSold += m.costOfSold;
+copies += m.qtyBought;
+sold += m.qtySold;
+if (m.held > 0) {
+if (m.marketValue === null) unpriced += 1;
+else {
+value += m.marketValue;
+unrealized += m.unrealized;
+}
+}
+});
+els.kpiValue.textContent = fmtCurrency(value);
+const heroName = $('hero-portfolio');
+if (heroName) heroName.textContent = state.active === ALL ? 'All portfolios' : state.active;
+// The gain or loss on what you still hold, as a colored pill: amount and percent of what those copies cost.
+const heldCost = value - unrealized;
+const pct = heldCost > 0 ? (unrealized / heldCost) * 100 : 0;
+const up = unrealized > 0.005;
+const down = unrealized < -0.005;
+const pillCls = up ? 'bg-[#3fb950]/10 text-[#3fb950] ring-[#3fb950]/30'
+: down ? 'bg-[#f85149]/10 text-[#f85149] ring-[#f85149]/30'
+: 'bg-white/[0.05] text-[#8b949e] ring-white/[0.08]';
+const arrow = up ? '▲' : down ? '▼' : '•';
+const unpricedNote = unpriced ? `<span>· ${escapeHtml(plural(unpriced, 'item'))} without a price</span>` : '';
+els.kpiValueSub.innerHTML = `<span class="inline-flex items-center gap-1 rounded-full ring-1 px-2.5 py-1 text-xs font-semibold ${pillCls}"><span class="text-[9px]">${arrow}</span>${fmtCurrency(unrealized, true)}${heldCost > 0 ? ` (${fmtPercent(pct)})` : ''}</span><span>vs. what you paid</span>${unpricedNote}`;
+const profit = revenue - costOfSold;
+const margin = costOfSold > 0 ? (profit / costOfSold) * 100 : 0;
+const none = sold === 0;
+
+els.kpiTotalPaid.textContent = fmtCurrency(paid);
+els.kpiTotalSold.textContent = fmtCurrency(revenue);
+els.kpiSoldSub.textContent = `${plural(sold, 'copy', 'copies')} sold`;
+els.kpiTotalProfit.textContent = none ? '$0.00' : fmtCurrency(profit, true);
+els.kpiTotalProfit.className = `mt-1 text-xl sm:text-2xl font-semibold tracking-tight tabular-nums ${profitTextClass(profit, none)}`;
+els.kpiProfitMargin.textContent = fmtPercent(none ? 0 : margin);
+els.kpiProfitMargin.className = `text-xs tabular-nums ${profitTextClass(profit, none)}`;
+els.kpiCardsTracked.textContent = String(scope.length);
+els.kpiTrackedSub.textContent = `${plural(copies, 'copy', 'copies')} · ${sold} sold · ${copies - sold} held`;
+}
+
+function updateFilterButtons() {
+document.querySelectorAll('.filter-btn').forEach(btn => {
+btn.setAttribute('aria-pressed', String(btn.getAttribute('data-filter') === state.filter));
+});
+}
+
+function syncSortSelector() {
+const combo = `${state.sort.key}:${state.sort.dir}`;
+if (Array.from(els.sortSelect.options).some(opt => opt.value === combo)) els.sortSelect.value = combo;
+}
+
+function txListHtml(list, emptyText, saleProfit) {
+if (!list.length) return `<p class="text-[#8b949e]">${emptyText}</p>`;
+const sorted = list.slice().sort((a, b) => (dateTs(a.date) ?? 0) - (dateTs(b.date) ?? 0));
+return `<ul class="space-y-1 font-mono tabular-nums">${sorted.map(t => {
+const extra = saleProfit
+? ` <span class="${profitTextClass(saleProfit(t))}">${fmtCurrency(saleProfit(t), true)}</span>`
+: '';
+return `<li class="text-[#8b949e]">${escapeHtml(t.date ? fmtShortDate(t.date) : 'No date')} · ${t.qty} × ${fmtCurrency(t.price)} = <span class="text-[#e6edf3]">${fmtCurrency(t.qty * t.price)}</span>${extra}</li>`;
+}).join('')}</ul>`;
+}
+
+function renderTable() {
+updateFilterButtons();
+updateViewButtons();
+syncSortSelector();
+const rows = getFilteredAndSortedItems();
+const scopeCount = itemsInScope().length;
+els.tableCountLabel.textContent = `Showing ${rows.length} of ${scopeCount}`;
+const showPortfolioTag = state.active === ALL;
+
+document.querySelectorAll('.sort-btn').forEach(btn => {
+const key = btn.getAttribute('data-sort');
+const ind = btn.querySelector('.sort-indicator');
+if (state.sort.key === key) {
+btn.classList.add('text-[#58a6ff]');
+ind.textContent = state.sort.dir === 'asc' ? '↑' : '↓';
+ind.className = 'sort-indicator text-[#58a6ff] font-bold';
+} else {
+btn.classList.remove('text-[#58a6ff]');
+ind.textContent = '↕';
+ind.className = 'sort-indicator text-[#8b949e]';
+}
+});
+
+if (rows.length === 0) {
+els.tbody.innerHTML = '';
+els.emptyTitle.textContent = scopeCount === 0 && state.active !== ALL ? `Nothing in ${state.active} yet` : 'Nothing in view';
+els.emptyState.classList.remove('hidden');
+renderGrid(rows);
+return;
+}
+els.emptyState.classList.add('hidden');
+
+els.tbody.innerHTML = rows.map(item => {
+const m = itemMetrics(item);
+const id = escapeHtml(item.id);
+const code = escapeHtml(item.code);
+const isOpen = state.expanded.has(item.id);
+const subline = [
+showPortfolioTag ? `<span class="text-[#58a6ff]">${escapeHtml(item.portfolio)}</span>` : '',
+item.notes ? escapeHtml(item.notes) : ''
+].filter(Boolean).join(' · ');
+
+let qtyText;
+if (m.qtyBought <= 1) {
+qtyText = m.hasSales ? '<span class="text-[#8b949e]">Sold</span>' : '<span class="text-[#e6edf3]">1</span>';
+} else {
+qtyText = `<span class="text-[#e6edf3]">${m.qtySold} of ${m.qtyBought}</span><div class="text-[11px] text-[#8b949e]">sold</div>`;
+}
+const boughtText = m.firstBuyTs === null ? '—' : fmtTs(m.firstBuyTs);
+const extraBuys = item.purchases.length > 1 ? `<div class="text-[11px] text-[#8b949e]">+${item.purchases.length - 1} more</div>` : '';
+const avgLine = m.qtyBought > 1 ? `<div class="text-[11px] text-[#8b949e]">avg ${fmtCurrency(m.avg)}</div>` : '';
+const soldText = m.hasSales ? fmtCurrency(m.revenue) : '<span class="text-[#8b949e]">—</span>';
+const soldLine = m.hasSales && m.lastSaleTs !== null ? `<div class="text-[11px] text-[#8b949e]">${m.qtySold > 1 ? 'last ' : ''}${fmtTs(m.lastSaleTs)}</div>` : '';
+const profitText = m.hasSales ? fmtCurrency(m.profit, true) : '—';
+const heldLine = m.hasSales && m.held > 0 ? `<div class="text-[11px] text-[#8b949e]">${m.held} still held</div>` : '';
+
+const detail = isOpen ? `
+<tr class="bg-black/20 border-t border-white/[0.04]">
+<td colspan="9" class="px-4 py-3">
+<div class="grid sm:grid-cols-2 gap-4 text-xs pl-6">
+<div>
+<div class="font-semibold text-[#e6edf3] mb-1.5">Purchases</div>
+${txListHtml(item.purchases, 'No purchases recorded.')}
+</div>
+<div>
+<div class="font-semibold text-[#e6edf3] mb-1.5">Sales <span class="font-normal text-[#8b949e]">(profit vs avg cost ${fmtCurrency(m.avg)})</span></div>
+${txListHtml(item.sales, 'Nothing sold yet.', m.saleProfit)}
+</div>
+</div>
+</td>
+</tr>` : '';
+
+const idLine = [m.info && m.info.rarity ? escapeHtml(m.info.rarity) : '', code].filter(Boolean).join(' • ');
+const marketCell = marketCellHtml(m);
+
+return `
+<tr class="border-t border-white/[0.05] hover:bg-white/[0.03] transition">
+<td class="py-3 pl-4 pr-3">
+<div class="flex items-center gap-2.5">
+<button type="button" data-toggle-id="${id}" aria-expanded="${isOpen}" aria-label="${isOpen ? 'Hide' : 'Show'} purchases and sales for ${escapeHtml(item.name)}"
+class="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded text-[#8b949e] hover:text-[#e6edf3] hover:bg-[#232b36] transition cursor-pointer">${isOpen ? '▾' : '▸'}</button>
+<button type="button" data-edit-id="${id}" aria-label="Edit ${escapeHtml(item.name)}" class="shrink-0 cursor-pointer">${thumbHtml(item, 'w-9 h-[50px]')}</button>
+<div class="min-w-0">
+<button type="button" data-toggle-id="${id}" class="block max-w-full text-left font-semibold text-[#e6edf3] truncate hover:underline cursor-pointer">${escapeHtml(item.name)}</button>
+<div class="text-xs font-mono text-[#8b949e] truncate">${idLine}</div>
+${subline ? `<div class="text-xs text-[#8b949e] truncate">${subline}</div>` : ''}
+</div>
+</div>
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap font-mono tabular-nums">${qtyText}</td>
+<td class="py-3 px-3 whitespace-nowrap font-mono tabular-nums text-xs text-[#e6edf3]">${boughtText}${extraBuys}</td>
+<td class="py-3 px-3 text-right whitespace-nowrap font-mono tabular-nums font-semibold text-[#e6edf3]">${fmtCurrency(m.paid)}${avgLine}</td>
+<td class="py-3 px-3 text-right whitespace-nowrap font-mono tabular-nums text-[#e6edf3]">${soldText}${soldLine}</td>
+<td class="py-3 px-3 text-right whitespace-nowrap font-mono tabular-nums">
+<span class="font-semibold ${profitTextClass(m.profit ?? 0, !m.hasSales)}">${profitText}</span>${heldLine}
+</td>
+<td class="py-3 px-3 text-right whitespace-nowrap font-mono tabular-nums">${marketCell}</td>
+<td class="py-3 px-3 text-center whitespace-nowrap">${linksHtml(item)}</td>
+<td class="py-3 pl-3 pr-4 text-right whitespace-nowrap">
+<div class="inline-flex items-center justify-end gap-1.5">
+${m.held > 0 ? `<button type="button" data-sell-id="${id}" class="rounded-xl bg-[#58a6ff]/10 hover:bg-[#58a6ff]/20 border border-[#58a6ff]/40 text-[#58a6ff] text-xs font-semibold px-2.5 py-1.5 transition cursor-pointer">Sell</button>` : ''}
+<button type="button" data-edit-id="${id}" class="rounded-xl bg-[#11151c] hover:bg-[#232b36] border border-[#232b36] text-[#e6edf3] text-xs font-medium px-2.5 py-1.5 transition cursor-pointer">Edit</button>
+<button type="button" data-delete-id="${id}" aria-label="Delete ${escapeHtml(item.name)}"
+class="rounded-xl bg-[#11151c] hover:bg-[#232b36] border border-[#232b36] text-[#8b949e] hover:text-[#f85149] text-xs px-2 py-1.5 transition cursor-pointer">✕</button>
+</div>
+</td>
+</tr>${detail}`;
+}).join('');
+
+renderGrid(rows);
+}
+
+function marketCellHtml(m) {
+if (m.unitPrice === null) {
+return '<span class="text-[#8b949e]">—</span><div class="text-[11px] text-[#8b949e]">no price</div>';
+}
+const source = m.priceSource === 'yours' ? 'your price' : 'TCGplayer';
+let html = `<span class="font-semibold text-[#e6edf3]">${fmtCurrency(m.unitPrice)}</span><div class="text-[11px] text-[#8b949e]">${source}${m.held > 1 ? ' · each' : ''}</div>`;
+if (m.held > 1) html += `<div class="text-[11px] text-[#e6edf3]">${m.held} held = ${fmtCurrency(m.marketValue)}</div>`;
+if (m.held > 0) html += `<div class="text-[11px] ${profitTextClass(m.unrealized)}">${fmtCurrency(m.unrealized, true)} vs cost</div>`;
+return html;
+}
+
+function linksHtml(item) {
+const tcgHref = item.productId ? productPage(item.productId) : buildTcgQuickLink(item.code);
+const btn = 'inline-flex items-center justify-center gap-1 rounded-xl bg-[#0a0d12] hover:bg-[#232b36] border border-[#232b36] text-[#58a6ff] text-xs font-semibold px-2.5 py-1.5 transition';
+return `<div class="inline-flex items-center gap-1.5">
+<a href="${tcgHref}" target="_blank" rel="noopener noreferrer" class="${btn}" title="${item.productId ? 'Open this exact product on TCGplayer' : 'Search TCGplayer for this code'}">TCG<span aria-hidden="true">↗</span></a>
+<a href="${ebaySoldLink(item)}" target="_blank" rel="noopener noreferrer" class="${btn}" title="See recent eBay sales">eBay sold<span aria-hidden="true">↗</span></a>
+</div>`;
+}
+
+// Collectr-style tiles: big picture, then name, rarity and number, set, market price and what you hold.
+function renderGrid(rows) {
+const isGrid = state.view === 'grid';
+els.tableWrap.classList.toggle('hidden', isGrid);
+els.grid.classList.toggle('hidden', !isGrid || !rows.length);
+if (!isGrid) {
+els.grid.innerHTML = '';
+return;
+}
+const showPortfolioTag = state.active === ALL;
+els.grid.innerHTML = rows.map(item => {
+const m = itemMetrics(item);
+const id = escapeHtml(item.id);
+const pic = item.productId
+? `<img src="${productImage(item.productId, 400)}" alt="${escapeHtml(item.name)}" loading="lazy" referrerpolicy="no-referrer" class="w-full h-full object-cover" />`
+: `<span class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-[#8b949e] text-xs px-3 text-center"><span class="break-all font-semibold text-[#c9d1d9]">${escapeHtml(item.code)}</span><span class="text-[11px] leading-snug">No picture yet. Tap Edit to link it.</span></span>`;
+const where = m.info ? escapeHtml(m.info.set) : '';
+const portfolioTag = showPortfolioTag ? `<div class="text-[11px] text-[#79b8ff] truncate">${escapeHtml(item.portfolio)}</div>` : '';
+const price = m.unitPrice === null
+? '<div class="font-semibold text-[#8b949e]">—</div><div class="text-[11px] text-[#8b949e]">no price</div>'
+: `<div class="font-semibold text-lg leading-tight text-white tabular-nums">${fmtCurrency(m.unitPrice)}</div><div class="text-[11px] text-[#8b949e]">${m.priceSource === 'yours' ? 'your price' : 'market'}</div>`;
+const profit = m.hasSales ? `<div class="text-[11px] ${profitTextClass(m.profit)}">${fmtCurrency(m.profit, true)} sold</div>` : '';
+const unreal = m.held > 0 && m.unrealized !== null ? `<div class="text-[11px] ${profitTextClass(m.unrealized)}">${fmtCurrency(m.unrealized, true)} held</div>` : '';
+// A small quantity badge sits on the picture when you hold more than one copy.
+const qtyBadge = m.held > 1 ? `<span class="absolute top-2 right-2 rounded-full bg-black/70 backdrop-blur px-2 py-0.5 text-[11px] font-semibold text-white ring-1 ring-white/15 tabular-nums">×${m.held}</span>` : '';
+return `
+<div class="tile panel !rounded-2xl p-2.5 flex flex-col">
+<button type="button" data-edit-id="${id}" aria-label="Edit ${escapeHtml(item.name)}" class="relative block aspect-[5/7] w-full rounded-xl overflow-hidden bg-gradient-to-b from-white/[0.05] to-white/[0.01] ring-1 ring-white/[0.06] cursor-pointer">${pic}${qtyBadge}</button>
+<div class="mt-2.5 font-semibold text-sm text-[#e6edf3] leading-snug line-clamp-2">${escapeHtml(item.name)}</div>
+<div class="mt-0.5 text-xs text-[#8b949e] truncate">${[m.info && m.info.rarity ? escapeHtml(m.info.rarity) : '', escapeHtml(item.code)].filter(Boolean).join(' · ')}</div>
+${where ? `<div class="text-xs text-[#8b949e] truncate">${where}</div>` : ''}
+${portfolioTag}
+<div class="mt-auto pt-2.5 flex items-end justify-between gap-2">
+<div>${price}</div>
+<div class="text-right text-xs tabular-nums">
+<div class="text-[#c9d1d9]">Qty ${Math.max(0, m.held)}</div>
+${unreal}${profit}
+</div>
+</div>
+<div class="mt-2.5 flex gap-1.5">
+${m.held > 0 ? `<button type="button" data-sell-id="${id}" class="flex-1 rounded-full bg-[#58a6ff]/10 hover:bg-[#58a6ff]/20 ring-1 ring-[#58a6ff]/35 text-[#79b8ff] text-xs font-semibold py-1.5 transition cursor-pointer">Sell</button>` : ''}
+<button type="button" data-edit-id="${id}" class="flex-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] ring-1 ring-white/[0.08] text-[#e6edf3] text-xs font-medium py-1.5 transition cursor-pointer">Edit</button>
+</div>
+</div>`;
+}).join('');
+}
+
+function updateViewButtons() {
+document.querySelectorAll('.view-btn').forEach(btn => {
+btn.setAttribute('aria-pressed', String(btn.getAttribute('data-view') === state.view));
+});
+}
+
+document.querySelectorAll('.view-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+state.view = btn.getAttribute('data-view') === 'grid' ? 'grid' : 'list';
+savePref(VIEW_KEY, state.view);
+renderTable();
+});
+});
+
+/* ---------- Interactive Portfolio Chart ---------- */
+
+const DAY_MS = 86400000;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+// Spent (blue) and Sold (orange) were checked against the #11151c card surface:
+// colorblind-safe separation and 3:1 contrast. Green and red mark gains and losses.
+const CHART_SERIES = {
+blue: '#338ced',
+orange: '#e76624',
+green: '#3fb950',
+red: '#f85149'
+};
+const CHART_INK = { primary: '#e6edf3', secondary: '#8b949e', grid: '#232b36', axis: '#3a4452', surface: '#11151c' };
+const MONO = "Inter, system-ui, sans-serif";
+let chartModel = null;
+let chartHoverIdx = null;
+let lastChartKey = '';
+
+function fmtMoneyShort(v, showPlus = false) {
+const a = Math.abs(v);
+const body = a >= 10000
+? `${(a / 1000).toFixed(a % 1000 === 0 ? 0 : 1)}K`
+: a.toLocaleString('en-US', {
+minimumFractionDigits: a < 100 && a % 1 !== 0 ? 2 : 0,
+maximumFractionDigits: a < 100 ? 2 : 0
+});
+if (v < 0 && body !== '0') return `-$${body}`;
+return `${showPlus && v > 0 ? '+' : ''}$${body}`;
+}
+
+function niceTicks(min, max, count) {
+if (max - min < 1) max = min + 10;
+const raw = (max - min) / count;
+const mag = 10 ** Math.floor(Math.log10(raw));
+const n = raw / mag;
+const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+const lo = Math.floor(min / step) * step;
+const hi = Math.ceil(max / step) * step;
+const ticks = [];
+for (let v = lo; v <= hi + step * 1e-6; v += step) ticks.push(+v.toFixed(6));
+return { lo, hi, ticks };
+}
+
+// What one copy was worth on a given day: your own price if you set one, otherwise the most recent
+// TCGplayer price recorded on or before that day (the earliest one, for days before history began).
+function getHistoricalUnitPrice(item, ts, currentFallback) {
+if (item.manualPrice !== null && item.manualPrice !== undefined) return item.manualPrice;
+const hist = item.productId && state.priceHistory ? state.priceHistory[item.productId] : null;
+if (hist && hist.length) {
+let chosen = null;
+for (let i = 0; i < hist.length; i++) {
+const hTs = dateTs(hist[i].date);
+if (hTs === null) continue;
+if (hTs <= ts) chosen = hist[i].market;
+else break;
+}
+if (chosen !== null) return chosen;
+return hist[0].market;
+}
+return currentFallback;
+}
+
+// Turns the items in view into the points the chart draws. Profit and Spent vs Sold get one point
+// per day something happened, plus a $0 start and a flat run to today. Market Value gets one point
+// per day a price or what you held changed. Each point keeps the items that moved it, for the tooltip.
+function buildChartModel(metric, items) {
+const todayIso = getTodayIsoDate();
+const today = dateTs(todayIso);
+
+if (metric === 'value') {
+const eventDates = new Set();
+items.forEach(item => {
+const m = itemMetrics(item);
+if (m.unitPrice === null && !(item.productId && state.priceHistory && state.priceHistory[item.productId]?.length)) return;
+item.purchases.forEach(p => { const ts = dateTs(p.date); if (ts !== null) eventDates.add(ts); });
+item.sales.forEach(s => { const ts = dateTs(s.date); if (ts !== null) eventDates.add(ts); });
+if (item.productId && state.priceHistory && state.priceHistory[item.productId]) {
+state.priceHistory[item.productId].forEach(h => {
+const ts = dateTs(h.date);
+if (ts !== null) eventDates.add(ts);
+});
+}
+});
+
+const sortedTs = [...eventDates].sort((a, b) => a - b);
+if (sortedTs.length && sortedTs[sortedTs.length - 1] < today) {
+sortedTs.push(today);
+}
+
+const model = {
+metric: 'value',
+xs: [],
+isoDates: [],
+labels: [],
+events: [],
+series: [],
+area: true,
+lineColor: CHART_SERIES.blue,
+headline: '',
+headlineClass: 'text-[#58a6ff]',
+subtitle: DEMO ? 'What the items you held were worth each day. Past prices in this demo are simulated.' : 'Daily market value of your held collection based on TCGplayer price history and inventory changes.',
+empty: 'Add a linked item with a purchase date to track market value over time.'
+};
+
+if (!sortedTs.length) return model;
+
+let earliestBuy = null;
+items.forEach(item => {
+item.purchases.forEach(p => {
+const ts = dateTs(p.date);
+if (ts !== null && (earliestBuy === null || ts < earliestBuy)) earliestBuy = ts;
+});
+});
+const activeDates = earliestBuy !== null ? sortedTs.filter(ts => ts >= earliestBuy) : sortedTs;
+if (!activeDates.length) return model;
+
+let prevTotal = 0;
+const values = [];
+
+activeDates.forEach((ts, idx) => {
+const iso = new Date(ts).toISOString().slice(0, 10);
+let dayTotal = 0;
+const drivers = [];
+
+items.forEach(item => {
+const m = itemMetrics(item);
+const fallback = m.unitPrice;
+if (fallback === null && !(item.productId && state.priceHistory && state.priceHistory[item.productId]?.length)) return;
+
+let heldOnTs = 0;
+let boughtToday = 0;
+let soldToday = 0;
+item.purchases.forEach(p => {
+const pTs = dateTs(p.date);
+if (pTs !== null && pTs <= ts) {
+heldOnTs += p.qty;
+if (pTs === ts) boughtToday += p.qty;
+}
+});
+item.sales.forEach(s => {
+const sTs = dateTs(s.date);
+if (sTs !== null && sTs <= ts) {
+heldOnTs -= s.qty;
+if (sTs === ts) soldToday += s.qty;
+}
+});
+heldOnTs = Math.max(0, heldOnTs);
+
+const priceToday = getHistoricalUnitPrice(item, ts, fallback);
+if (priceToday === null) return;
+const valToday = heldOnTs * priceToday;
+dayTotal += valToday;
+
+const prevTs = idx > 0 ? activeDates[idx - 1] : null;
+let heldPrev = 0;
+if (prevTs !== null) {
+item.purchases.forEach(p => { const pTs = dateTs(p.date); if (pTs !== null && pTs <= prevTs) heldPrev += p.qty; });
+item.sales.forEach(s => { const sTs = dateTs(s.date); if (sTs !== null && sTs <= prevTs) heldPrev -= s.qty; });
+heldPrev = Math.max(0, heldPrev);
+}
+const pricePrev = prevTs !== null ? getHistoricalUnitPrice(item, prevTs, fallback) : priceToday;
+const valPrev = prevTs !== null && pricePrev !== null ? heldPrev * pricePrev : 0;
+const itemDelta = valToday - valPrev;
+
+if (Math.abs(itemDelta) >= 0.005 || boughtToday > 0 || soldToday > 0) {
+let reason = 'Market update';
+if (boughtToday > 0 && soldToday > 0) reason = `Bought ${boughtToday}, sold ${soldToday}`;
+else if (boughtToday > 0) reason = `Bought +${boughtToday}`;
+else if (soldToday > 0) reason = `Sold -${soldToday}`;
+else if (pricePrev !== null && Math.abs(priceToday - pricePrev) >= 0.005) {
+reason = `${fmtCurrency(pricePrev)} → ${fmtCurrency(priceToday)}`;
+}
+drivers.push({
+code: item.code,
+name: item.name,
+reason,
+delta: itemDelta,
+totalAfter: valToday
+});
+}
+});
+
+const dayDelta = idx === 0 ? dayTotal : dayTotal - prevTotal;
+prevTotal = dayTotal;
+
+drivers.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+model.xs.push(ts);
+model.isoDates.push(iso);
+model.labels.push(ts === today ? `${iso} (Today)` : iso);
+values.push(dayTotal);
+model.events.push({
+delta: dayDelta,
+deltaLabel: idx === 0 ? 'Starting Value' : 'Value Change',
+runningLabel: 'Total Value',
+runningValue: dayTotal,
+drivers
+});
+});
+
+const latestVal = values[values.length - 1] || 0;
+model.headline = `${plural(activeDates.length, 'day')} · Current ${fmtCurrency(latestVal)}`;
+model.series = [{ name: 'Total Value', color: CHART_SERIES.blue, values, plus: false }];
+return model;
+}
+
+const days = new Map();
+const dayEntry = ts => {
+if (!days.has(ts)) {
+days.set(ts, { profit: 0, spent: 0, sold: 0, boughtQty: 0, soldQty: 0, drivers: [] });
+}
+return days.get(ts);
+};
+
+let noSaleDate = 0;
+let undatedSales = 0;
+let undatedBuys = 0;
+const boughtTs = [];
+
+items.forEach(item => {
+const m = itemMetrics(item);
+item.purchases.forEach(p => {
+const ts = dateTs(p.date);
+if (ts === null) {
+if (metric === 'flow') undatedBuys += 1;
+return;
+}
+boughtTs.push(ts);
+if (metric === 'flow') {
+const e = dayEntry(ts);
+const amt = p.qty * p.price;
+e.spent += amt;
+e.boughtQty += p.qty;
+e.drivers.push({
+code: item.code,
+name: item.name,
+reason: `Bought ${p.qty} @ ${fmtCurrency(p.price)}`,
+delta: -amt,
+displayDelta: `-${fmtCurrency(amt)}`
+});
+}
+});
+item.sales.forEach(s => {
+let ts = dateTs(s.date);
+if (ts === null) {
+ts = m.firstBuyTs;
+if (ts === null) {
+undatedSales += 1;
+return;
+}
+noSaleDate += 1;
+}
+const e = dayEntry(ts);
+const pft = m.saleProfit(s);
+const rev = s.qty * s.price;
+e.profit += pft;
+e.sold += rev;
+e.soldQty += s.qty;
+e.drivers.push({
+code: item.code,
+name: item.name,
+reason: metric === 'profit'
+? `Sold ${s.qty} @ ${fmtCurrency(s.price)} (cost ${fmtCurrency(m.avg)})`
+: `Sold ${s.qty} @ ${fmtCurrency(s.price)}`,
+delta: metric === 'profit' ? pft : rev,
+displayDelta: metric === 'profit' ? fmtCurrency(pft, true) : `+${fmtCurrency(rev)}`
+});
+});
+});
+
+const relevant = [...days.entries()]
+.filter(([, e]) => (metric === 'profit' ? e.soldQty > 0 : true))
+.map(([ts]) => ts)
+.sort((a, b) => a - b);
+
+const notes = [];
+if (noSaleDate) notes.push(`${plural(noSaleDate, 'sale')} with no date ${noSaleDate === 1 ? 'is' : 'are'} placed on the first purchase date.`);
+if (undatedSales) notes.push(`${plural(undatedSales, 'sale')} with no dates ${undatedSales === 1 ? "isn't" : "aren't"} shown.`);
+if (undatedBuys) notes.push(`${plural(undatedBuys, 'purchase')} with no date ${undatedBuys === 1 ? "isn't" : "aren't"} counted in Spent.`);
+
+const model = {
+metric,
+xs: [],
+isoDates: [],
+labels: [],
+events: [],
+series: [],
+area: metric === 'profit',
+lineColor: metric === 'profit' ? CHART_SERIES.green : CHART_SERIES.blue,
+headline: '',
+headlineClass: 'text-[#8b949e]',
+subtitle: (metric === 'profit'
+? 'Running total of profit from sales. Hover or click any point to see what caused the change.'
+: 'Running totals of money spent buying and money made selling. Hover any point for details.')
++ (notes.length ? ` ${notes.join(' ')}` : ''),
+empty: metric === 'profit'
+? 'No sales yet. Record a sale and your profit line starts here.'
+: 'Add a purchase with a date to see this chart.'
+};
+if (!relevant.length) return model;
+
+const runs = metric === 'profit' ? [[]] : [[], []];
+const totals = metric === 'profit' ? [0] : [0, 0];
+let totalSalesCount = 0;
+
+// A $0 starting point, so the first change shows as a step up from nothing.
+const first = relevant[0];
+const start = metric === 'profit' && boughtTs.length ? Math.min(first - DAY_MS, ...boughtTs) : first - DAY_MS;
+const pushMarker = (ts, label, note) => {
+model.xs.push(ts);
+model.isoDates.push(new Date(ts).toISOString().slice(0, 10));
+model.labels.push(label);
+runs.forEach((r, i) => r.push(totals[i]));
+model.events.push({
+marker: true,
+note,
+delta: 0,
+runningLabel: metric === 'profit' ? 'Running Net' : 'Net (Sold - Spent)',
+runningValue: metric === 'profit' ? totals[0] : totals[1] - totals[0],
+drivers: []
+});
+};
+pushMarker(start, new Date(start).toISOString().slice(0, 10), metric === 'profit' ? 'Before your first sale' : 'Before your first purchase');
+
+relevant.forEach(ts => {
+const e = days.get(ts);
+const iso = new Date(ts).toISOString().slice(0, 10);
+totalSalesCount += e.soldQty;
+e.drivers.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+if (metric === 'profit') {
+totals[0] += e.profit;
+model.xs.push(ts);
+model.isoDates.push(iso);
+model.labels.push(iso);
+runs[0].push(totals[0]);
+model.events.push({
+delta: e.profit,
+deltaLabel: e.drivers.length === 1 ? 'Card Profit' : 'Day Profit',
+runningLabel: 'Running Net',
+runningValue: totals[0],
+drivers: e.drivers
+});
+} else {
+totals[0] += e.spent;
+totals[1] += e.sold;
+model.xs.push(ts);
+model.isoDates.push(iso);
+model.labels.push(iso);
+runs[0].push(totals[0]);
+runs[1].push(totals[1]);
+model.events.push({
+delta: e.sold - e.spent,
+deltaLabel: 'Net Cash Flow',
+runningLabel: 'Net (Sold - Spent)',
+runningValue: totals[1] - totals[0],
+drivers: e.drivers
+});
+}
+});
+
+// Carry the line flat to today, so it's clear nothing has changed since.
+if (today > relevant[relevant.length - 1]) pushMarker(today, `${todayIso} (Today)`, 'No changes since the last point');
+
+if (metric === 'profit') {
+const net = totals[0];
+model.headline = `${plural(totalSalesCount, 'sale')} · Net ${fmtCurrency(net, true)}`;
+model.headlineClass = profitTextClass(net);
+model.series = [{ name: 'Running Net', color: CHART_SERIES.green, values: runs[0], plus: true }];
+} else {
+model.headline = `Spent ${fmtCurrency(totals[0])} · Sold ${fmtCurrency(totals[1])}`;
+model.headlineClass = 'text-[#8b949e]';
+model.series = [
+{ name: 'Spent', color: CHART_SERIES.blue, values: runs[0], plus: false },
+{ name: 'Sold', color: CHART_SERIES.orange, values: runs[1], plus: false }
+];
+}
+return model;
+}
+
+function svgEl(tag, attrs, text) {
+const node = document.createElementNS(SVG_NS, tag);
+Object.keys(attrs).forEach(k => node.setAttribute(k, attrs[k]));
+if (text !== undefined) node.textContent = text;
+return node;
+}
+
+function updateChartButtons() {
+document.querySelectorAll('.chart-metric-btn').forEach(btn => {
+btn.setAttribute('aria-pressed', String(btn.getAttribute('data-chart-metric') === state.chartMetric));
+});
+}
+
+function renderChart() {
+updateChartButtons();
+const metric = state.chartMetric;
+const model = buildChartModel(metric, itemsInScope());
+chartModel = model;
+chartHoverIdx = null;
+
+const titles = {
+profit: 'Profit over time',
+flow: 'Spent vs sold over time',
+value: 'Market value over time'
+};
+els.chartTitle.textContent = titles[metric] || 'Portfolio chart';
+els.chartHeadlineStat.textContent = model.headline || '';
+els.chartHeadlineStat.className = `text-xs font-mono font-semibold tabular-nums ${model.headlineClass || 'text-[#8b949e]'}`;
+els.chartSubtitle.textContent = model.subtitle;
+els.chartTooltip.classList.add('hidden');
+
+els.chartLegend.replaceChildren();
+els.chartLegend.classList.toggle('hidden', model.series.length < 2);
+if (model.series.length > 1) {
+model.series.forEach(s => {
+const item = document.createElement('span');
+item.className = 'inline-flex items-center gap-1.5';
+const key = document.createElement('span');
+key.className = 'inline-block w-4 h-0.5 rounded-full';
+key.style.backgroundColor = s.color;
+const label = document.createElement('span');
+label.textContent = s.name;
+item.append(key, label);
+els.chartLegend.appendChild(item);
+});
+}
+
+const svg = els.chartSvg;
+svg.replaceChildren();
+if (!model.xs.length) {
+els.chartEmpty.textContent = model.empty;
+els.chartEmpty.classList.remove('hidden');
+svg.setAttribute('aria-label', model.empty);
+return;
+}
+els.chartEmpty.classList.add('hidden');
+
+const W = els.chartWrap.clientWidth;
+const H = els.chartWrap.clientHeight;
+if (!W || !H) return;
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+const allValues = model.series.flatMap(s => s.values);
+const { lo, hi, ticks } = niceTicks(Math.min(0, ...allValues), Math.max(0, ...allValues), 4);
+const tickLabels = ticks.map(v => fmtMoneyShort(v));
+const x0 = Math.max(...tickLabels.map(t => t.length)) * 7 + 16;
+const x1 = W - 24;
+const y0 = 14;
+const y1 = H - 26;
+const nPts = model.xs.length;
+
+// Points sit at their real dates, so a week apart looks shorter than a month apart.
+const tMin = model.xs[0];
+const tMax = model.xs[nPts - 1];
+const span = Math.max(tMax - tMin, DAY_MS);
+const sx = t => (nPts === 1 ? (x0 + x1) / 2 : x0 + ((t - tMin) / span) * (x1 - x0));
+const sy = v => y1 - ((v - lo) / (hi - lo)) * (y1 - y0);
+
+model.px = model.xs.map(sx);
+model.sy = sy;
+model.bounds = { x0, x1, y0, y1, W, H };
+
+// Animate only when the view or portfolio changes, not on every save or resize.
+const chartKey = `${metric}|${state.active}`;
+const animate = chartKey !== lastChartKey;
+lastChartKey = chartKey;
+
+// Faint solid gridlines; the $0 line is a little stronger only when the chart dips below it.
+ticks.forEach((v, i) => {
+const y = Math.round(sy(v)) + 0.5;
+const isZero = Math.abs(v) < 1e-6;
+svg.appendChild(svgEl('line', {
+x1: x0,
+x2: x1,
+y1: y,
+y2: y,
+stroke: isZero && lo < 0 ? CHART_INK.axis : CHART_INK.grid,
+'stroke-opacity': isZero && lo < 0 ? 1 : 0.6,
+'stroke-width': 1
+}));
+svg.appendChild(svgEl('text', {
+x: x0 - 8,
+y,
+'text-anchor': 'end',
+'dominant-baseline': 'middle',
+fill: CHART_INK.secondary,
+'font-size': 11,
+'font-family': MONO
+}, tickLabels[i]));
+});
+
+// Evenly spaced date labels along the bottom (whole days, no repeats).
+const spanDays = Math.round(span / DAY_MS);
+const tickCount = nPts === 1 ? 1 : Math.max(2, Math.min(Math.floor((x1 - x0) / 72) + 1, spanDays + 1));
+const showYear = spanDays > 300;
+let lastLabel = '';
+for (let i = 0; i < tickCount; i++) {
+const t = tickCount === 1 ? tMin : tMin + Math.round(((span * i) / (tickCount - 1)) / DAY_MS) * DAY_MS;
+const label = showYear
+? new Date(t).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+: fmtTsNumeric(t);
+if (label === lastLabel) continue;
+lastLabel = label;
+const anchor = tickCount === 1 ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle';
+svg.appendChild(svgEl('text', {
+x: sx(t),
+y: y1 + 17,
+'text-anchor': anchor,
+fill: CHART_INK.secondary,
+'font-size': 11,
+'font-family': MONO
+}, label));
+}
+
+// Each change eases in just before its date, so lines read as one smooth stroke instead of blocks.
+// Market Value moves in a straight line from one day's price to the next. Profit and Spent vs Sold
+// hold flat between sales and curve up or down on the day, so they never suggest money changed
+// hands on days it didn't. On a long gap the line stays flat until the last few pixels.
+const RAMP = 18;
+const linear = metric === 'value';
+const buildPath = pts => {
+let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+for (let i = 1; i < pts.length; i++) {
+const [xa, ya] = pts[i - 1];
+const [xb, yb] = pts[i];
+if (Math.abs(yb - ya) < 0.05) { d += ` L${xb.toFixed(1)},${yb.toFixed(1)}`; continue; }
+const w = Math.min(xb - xa, RAMP);
+const xs = xb - w;
+if (xs > xa + 0.05) d += ` L${xs.toFixed(1)},${ya.toFixed(1)}`;
+d += linear
+? ` L${xb.toFixed(1)},${yb.toFixed(1)}`
+: ` C${(xs + w / 2).toFixed(1)},${ya.toFixed(1)} ${(xs + w / 2).toFixed(1)},${yb.toFixed(1)} ${xb.toFixed(1)},${yb.toFixed(1)}`;
+}
+return d;
+};
+
+const defs = svgEl('defs', {});
+svg.appendChild(defs);
+const zeroY = Math.min(y1, Math.max(y0, sy(0)));
+const lastI = nPts - 1;
+
+model.pointNodes = [];
+model.series.forEach((s, si) => {
+const pts = s.values.map((v, i) => [model.px[i], sy(v)]);
+const d = buildPath(pts);
+
+// A soft fill under the line that fades out toward the bottom.
+const gradId = `chart-fill-${si}`;
+const grad = svgEl('linearGradient', { id: gradId, x1: 0, y1: 0, x2: 0, y2: 1 });
+grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': model.series.length > 1 ? 0.14 : 0.28 }));
+grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0 }));
+defs.appendChild(grad);
+svg.appendChild(svgEl('path', {
+d: `${d} L${pts[lastI][0].toFixed(1)},${zeroY.toFixed(1)} L${pts[0][0].toFixed(1)},${zeroY.toFixed(1)} Z`,
+fill: `url(#${gradId})`,
+stroke: 'none',
+class: animate ? 'chart-fade' : ''
+}));
+
+// A faint glow under the line, then the line itself.
+svg.appendChild(svgEl('path', {
+d,
+fill: 'none',
+stroke: s.color,
+'stroke-opacity': 0.18,
+'stroke-width': 7,
+'stroke-linejoin': 'round',
+'stroke-linecap': 'round',
+pathLength: 1,
+class: animate ? 'chart-draw' : ''
+}));
+svg.appendChild(svgEl('path', {
+d,
+fill: 'none',
+stroke: s.color,
+'stroke-width': 2,
+'stroke-linejoin': 'round',
+'stroke-linecap': 'round',
+pathLength: 1,
+class: animate ? 'chart-draw' : ''
+}));
+
+// Dots stay hidden until hovered, except each sale on the Profit view (green made money,
+// red lost money) and the latest point, which gets a soft halo.
+const nodesForSeries = [];
+pts.forEach(([px, py], i) => {
+const ev = model.events[i];
+let dotColor = s.color;
+let baseR = 0;
+if (metric === 'profit' && ev && !ev.marker) {
+if (ev.delta < -0.005) dotColor = CHART_SERIES.red;
+else if (ev.delta > 0.005) dotColor = CHART_SERIES.green;
+baseR = 3;
+}
+if (i === lastI) {
+baseR = 4;
+svg.appendChild(svgEl('circle', { cx: px, cy: py, r: 9, fill: dotColor, 'fill-opacity': 0.18, class: animate ? 'chart-fade' : '' }));
+}
+const circle = svgEl('circle', {
+cx: px,
+cy: py,
+r: baseR,
+fill: dotColor,
+stroke: CHART_INK.surface,
+'stroke-width': 2,
+class: animate ? 'chart-fade' : ''
+});
+svg.appendChild(circle);
+nodesForSeries.push({ el: circle, baseColor: dotColor, baseR });
+});
+model.pointNodes.push(nodesForSeries);
+});
+
+model.hoverLine = svgEl('line', {
+x1: 0,
+x2: 0,
+y1: y0,
+y2: y1,
+stroke: CHART_INK.secondary,
+'stroke-opacity': 0.35,
+'stroke-width': 1,
+visibility: 'hidden'
+});
+svg.insertBefore(model.hoverLine, svg.querySelector('path'));
+
+const lastIdx = model.xs.length - 1;
+svg.setAttribute('aria-label', `${els.chartTitle.textContent}. ` + model.series
+.map(s => `${s.name}: ${fmtCurrency(s.values[lastIdx], s.plus)} as of ${model.labels[lastIdx]}`)
+.join('; ') + '. Use the left and right arrow keys to step through points.');
+}
+
+function showChartHover(idx) {
+const model = chartModel;
+if (!model || !model.px || !model.xs.length) return;
+idx = Math.max(0, Math.min(model.xs.length - 1, idx));
+
+if (chartHoverIdx !== null && model.pointNodes) {
+model.pointNodes.forEach(seriesNodes => {
+if (seriesNodes[chartHoverIdx]) {
+seriesNodes[chartHoverIdx].el.setAttribute('r', seriesNodes[chartHoverIdx].baseR);
+seriesNodes[chartHoverIdx].el.setAttribute('stroke-width', 2);
+}
+});
+}
+
+chartHoverIdx = idx;
+const x = model.px[idx];
+model.hoverLine.setAttribute('x1', x);
+model.hoverLine.setAttribute('x2', x);
+model.hoverLine.setAttribute('visibility', 'visible');
+
+if (model.pointNodes) {
+model.pointNodes.forEach(seriesNodes => {
+if (seriesNodes[idx]) {
+seriesNodes[idx].el.setAttribute('r', 5);
+seriesNodes[idx].el.setAttribute('stroke-width', 2.5);
+}
+});
+}
+
+const tip = els.chartTooltip;
+tip.replaceChildren();
+const ev = model.events[idx];
+
+const head = document.createElement('div');
+head.className = 'flex items-center justify-between gap-3 text-[11px] font-mono';
+const dateSpan = document.createElement('span');
+dateSpan.className = 'text-[#8b949e]';
+dateSpan.textContent = model.labels[idx];
+head.appendChild(dateSpan);
+
+if (ev && ev.drivers && ev.drivers.length > 0) {
+const codeSpan = document.createElement('span');
+codeSpan.className = 'text-[#58a6ff] font-semibold truncate max-w-[9.5rem]';
+codeSpan.textContent = ev.drivers.length === 1
+? ev.drivers[0].code
+: `${ev.drivers.length} items`;
+head.appendChild(codeSpan);
+}
+tip.appendChild(head);
+
+if (ev && ev.drivers && ev.drivers.length === 1) {
+const d = ev.drivers[0];
+const title = document.createElement('div');
+title.className = 'mt-0.5 text-xs font-semibold text-[#e6edf3] truncate';
+title.textContent = d.name;
+tip.appendChild(title);
+
+if (d.reason) {
+const sub = document.createElement('div');
+sub.className = 'text-[11px] text-[#8b949e] truncate';
+sub.textContent = d.reason;
+tip.appendChild(sub);
+}
+} else if (ev && ev.drivers && ev.drivers.length > 1) {
+const list = document.createElement('div');
+list.className = 'mt-1.5 space-y-1 max-h-28 overflow-y-auto';
+ev.drivers.slice(0, 4).forEach(d => {
+const row = document.createElement('div');
+row.className = 'flex items-center justify-between gap-2 text-[11px]';
+const left = document.createElement('div');
+left.className = 'min-w-0 truncate text-[#e6edf3]';
+left.textContent = `${d.code ? d.code + ' · ' : ''}${d.name}`;
+const right = document.createElement('span');
+right.className = `font-mono tabular-nums shrink-0 ${profitTextClass(d.delta)}`;
+right.textContent = d.displayDelta || fmtCurrency(d.delta, true);
+row.append(left, right);
+list.appendChild(row);
+});
+if (ev.drivers.length > 4) {
+const more = document.createElement('div');
+more.className = 'text-[10px] text-[#8b949e]';
+more.textContent = `+${ev.drivers.length - 4} more updates`;
+list.appendChild(more);
+}
+tip.appendChild(list);
+}
+
+if (ev && ev.note) {
+const note = document.createElement('div');
+note.className = 'mt-0.5 text-[11px] text-[#8b949e]';
+note.textContent = ev.note;
+tip.appendChild(note);
+}
+
+const divider = document.createElement('div');
+divider.className = 'my-2 border-t border-[#232b36]';
+tip.appendChild(divider);
+
+if (model.metric === 'flow') {
+model.series.forEach(s => {
+const row = document.createElement('div');
+row.className = 'flex items-center justify-between gap-4 text-xs';
+const lbl = document.createElement('span');
+lbl.className = 'text-[#8b949e]';
+lbl.textContent = `${s.name}:`;
+const val = document.createElement('span');
+val.className = 'font-mono font-semibold tabular-nums text-[#e6edf3]';
+val.textContent = fmtCurrency(s.values[idx], s.plus);
+row.append(lbl, val);
+tip.appendChild(row);
+});
+} else if (ev) {
+const r1 = document.createElement('div');
+r1.className = 'flex items-center justify-between gap-4 text-xs';
+const l1 = document.createElement('span');
+l1.className = 'text-[#8b949e]';
+l1.textContent = `${ev.deltaLabel}:`;
+const v1 = document.createElement('span');
+v1.className = `font-mono font-semibold tabular-nums ${profitTextClass(ev.delta)}`;
+v1.textContent = fmtCurrency(ev.delta, true);
+r1.append(l1, v1);
+
+const r2 = document.createElement('div');
+r2.className = 'mt-0.5 flex items-center justify-between gap-4 text-xs';
+const l2 = document.createElement('span');
+l2.className = 'text-[#8b949e]';
+l2.textContent = `${ev.runningLabel}:`;
+const v2 = document.createElement('span');
+const runCls = model.metric === 'profit' ? profitTextClass(ev.runningValue) : 'text-[#e6edf3]';
+v2.className = `font-mono font-semibold tabular-nums ${runCls}`;
+v2.textContent = fmtCurrency(ev.runningValue, model.metric === 'profit');
+r2.append(l2, v2);
+
+if (ev.marker) tip.append(r2);
+else tip.append(r1, r2);
+}
+
+tip.classList.remove('hidden');
+const tipW = tip.offsetWidth;
+const tipH = tip.offsetHeight;
+const left = x + 14 + tipW > model.bounds.W ? x - 14 - tipW : x + 14;
+const targetY = model.sy(model.series[0].values[idx]);
+const top = Math.max(4, Math.min(model.bounds.H - tipH - 6, targetY - tipH / 2));
+tip.style.transform = `translate(${Math.max(4, left)}px, ${top}px)`;
+}
+
+function hideChartHover() {
+if (chartHoverIdx !== null && chartModel && chartModel.pointNodes) {
+chartModel.pointNodes.forEach(seriesNodes => {
+if (seriesNodes[chartHoverIdx]) {
+seriesNodes[chartHoverIdx].el.setAttribute('r', seriesNodes[chartHoverIdx].baseR);
+seriesNodes[chartHoverIdx].el.setAttribute('stroke-width', 2);
+}
+});
+}
+chartHoverIdx = null;
+els.chartTooltip.classList.add('hidden');
+if (!chartModel || !chartModel.hoverLine) return;
+chartModel.hoverLine.setAttribute('visibility', 'hidden');
+}
+
+els.chartSvg.addEventListener('pointermove', e => {
+const model = chartModel;
+if (!model || !model.px || !model.px.length) return;
+const rect = els.chartSvg.getBoundingClientRect();
+const x = (e.clientX - rect.left) * (model.bounds.W / rect.width);
+let bestIdx = 0;
+let bestDist = Infinity;
+for (let i = 0; i < model.px.length; i++) {
+const dist = Math.abs(model.px[i] - x);
+if (dist < bestDist) {
+bestDist = dist;
+bestIdx = i;
+}
+}
+showChartHover(bestIdx);
+});
+els.chartSvg.addEventListener('pointerleave', hideChartHover);
+els.chartSvg.addEventListener('blur', hideChartHover);
+els.chartSvg.addEventListener('focus', () => {
+if (chartModel && chartModel.xs.length) showChartHover(chartModel.xs.length - 1);
+});
+els.chartSvg.addEventListener('keydown', e => {
+if (!chartModel || !chartModel.xs.length) return;
+const current = chartHoverIdx === null ? chartModel.xs.length - 1 : chartHoverIdx;
+if (e.key === 'ArrowLeft') { e.preventDefault(); showChartHover(current - 1); }
+if (e.key === 'ArrowRight') { e.preventDefault(); showChartHover(current + 1); }
+if (e.key === 'Home') { e.preventDefault(); showChartHover(0); }
+if (e.key === 'End') { e.preventDefault(); showChartHover(chartModel.xs.length - 1); }
+});
+
+document.querySelectorAll('.chart-metric-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+const m = btn.getAttribute('data-chart-metric');
+state.chartMetric = (m === 'flow' || m === 'value') ? m : 'profit';
+savePref(CHART_KEY, state.chartMetric);
+renderChart();
+});
+});
+
+let chartResizeFrame = 0;
+new ResizeObserver(() => {
+cancelAnimationFrame(chartResizeFrame);
+chartResizeFrame = requestAnimationFrame(renderChart);
+}).observe(els.chartWrap);
+
+function renderAll() {
+renderPortfolioBar();
+renderKPIs();
+renderChart();
+renderTable();
+}
+
+/* ---------- Item modal: purchases & sales editor ---------- */
+
+// Phones: qty, price and the remove button on one line, the date on the next. Wider screens: one line.
+const TX_ROW_CLASS = 'tx-row grid grid-cols-[3.75rem_minmax(0,1fr)_1.75rem] sm:grid-cols-[4.5rem_1fr_1fr_5.5rem_1.75rem] gap-2 items-center';
+const TX_INPUT_CLASS = 'w-full rounded-xl bg-[#11151c] border border-[#232b36] focus:border-[#58a6ff] outline-none px-2.5 py-1.5 text-sm font-mono text-[#e6edf3] placeholder-[#8b949e] tabular-nums';
+
+function addTxRow(container, kind, tx) {
+const row = document.createElement('div');
+row.className = TX_ROW_CLASS;
+row.dataset.txId = tx.id || newId('t');
+const word = kind === 'buy' ? 'bought' : 'sold';
+row.innerHTML = `
+<input type="number" min="1" step="1" data-field="qty" aria-label="Quantity ${word}" class="clean-num ${TX_INPUT_CLASS}" />
+<input type="number" min="0" step="0.01" data-field="price" placeholder="0.00" aria-label="Price each" class="clean-num ${TX_INPUT_CLASS}" />
+<input type="date" data-field="date" aria-label="Date ${word}" class="${TX_INPUT_CLASS} [color-scheme:dark] order-4 col-span-2 sm:order-none sm:col-span-1" />
+<span data-field="total" class="hidden sm:block text-right text-xs font-mono tabular-nums text-[#8b949e]"></span>
+<button type="button" data-remove-tx aria-label="Remove this line" class="order-3 sm:order-none w-7 h-7 inline-flex items-center justify-center rounded-xl text-[#8b949e] hover:text-[#f85149] hover:bg-[#171c25] transition cursor-pointer">✕</button>`;
+row.querySelector('[data-field="qty"]').value = tx.qty ?? 1;
+row.querySelector('[data-field="price"]').value = tx.price === '' || tx.price === undefined || tx.price === null ? '' : Number(tx.price).toFixed(2);
+row.querySelector('[data-field="date"]').value = tx.date || '';
+container.appendChild(row);
+return row;
+}
+
+function readTxRows(container) {
+return [...container.querySelectorAll('.tx-row')].map(row => {
+const qtyRaw = row.querySelector('[data-field="qty"]').value.trim();
+const priceRaw = row.querySelector('[data-field="price"]').value.trim();
+return {
+row,
+id: row.dataset.txId,
+qtyRaw,
+priceRaw,
+qty: Number(qtyRaw),
+price: priceRaw === '' ? null : Number(priceRaw),
+date: normalizeDateBought(row.querySelector('[data-field="date"]').value)
+};
+});
+}
+
+function updateSaleEmpty() {
+const hasSales = els.saleRows.children.length > 0;
+els.saleEmpty.classList.toggle('hidden', hasSales);
+els.saleHead.classList.toggle('hidden', !hasSales);
+}
+
+function updateModalSummary() {
+const buys = readTxRows(els.purchaseRows);
+const sells = readTxRows(els.saleRows);
+const valid = t => Number.isFinite(t.qty) && t.qty > 0;
+let qtyBought = 0;
+let paid = 0;
+let qtySold = 0;
+let revenue = 0;
+buys.forEach(t => {
+const total = valid(t) ? t.qty * (t.price || 0) : 0;
+t.row.querySelector('[data-field="total"]').textContent = valid(t) ? fmtCurrency(total) : '';
+if (valid(t)) { qtyBought += t.qty; paid += total; }
+});
+sells.forEach(t => {
+const total = valid(t) ? t.qty * (t.price || 0) : 0;
+t.row.querySelector('[data-field="total"]').textContent = valid(t) ? fmtCurrency(total) : '';
+if (valid(t)) { qtySold += t.qty; revenue += total; }
+});
+const avg = qtyBought ? paid / qtyBought : 0;
+const profit = revenue - qtySold * avg;
+
+const parts = [`<span><span class="text-[#e6edf3]">${qtyBought}</span> bought for <span class="text-[#e6edf3]">${fmtCurrency(paid)}</span></span>`];
+if (qtyBought > 1) parts.push(`<span>avg cost <span class="text-[#e6edf3]">${fmtCurrency(avg)}</span></span>`);
+if (qtySold) {
+parts.push(`<span><span class="text-[#e6edf3]">${qtySold}</span> sold for <span class="text-[#e6edf3]">${fmtCurrency(revenue)}</span></span>`);
+parts.push(`<span>profit <span class="font-semibold ${profitTextClass(profit)}">${fmtCurrency(profit, true)}</span></span>`);
+}
+const held = qtyBought - qtySold;
+parts.push(`<span class="${held < 0 ? 'text-[#f85149]' : ''}"><span class="${held < 0 ? '' : 'text-[#e6edf3]'}">${held}</span> still held</span>`);
+els.modalSummary.innerHTML = parts.join('');
+}
+
+function setModalError(message) {
+els.modalError.textContent = message || '';
+els.modalError.classList.toggle('hidden', !message);
+}
+
+function fillPortfolioSelect(selected) {
+els.inputPortfolio.innerHTML = state.portfolios
+.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`)
+.join('');
+els.inputPortfolio.value = findPortfolio(selected) || state.portfolios[0];
+}
+
+/* ---------- TCGplayer search box ---------- */
+
+let searchResults = [];
+let searchActive = 0;
+
+function closeSearchResults() {
+els.productResults.classList.add('hidden');
+els.productSearch.setAttribute('aria-expanded', 'false');
+}
+
+function showSearchMessage(text) {
+els.productResults.innerHTML = `<div class="px-3 py-3 text-xs text-[#8b949e]">${escapeHtml(text)}</div>`;
+els.productResults.classList.remove('hidden');
+els.productSearch.setAttribute('aria-expanded', 'true');
+}
+
+function renderSearchResults() {
+const query = els.productSearch.value;
+if (!searchText(query)) {
+closeSearchResults();
+return;
+}
+if (!catalog) {
+showSearchMessage('Loading the TCGplayer card list…');
+return;
+}
+const { results, total } = searchCatalog(query);
+searchResults = results;
+searchActive = Math.min(searchActive, Math.max(0, results.length - 1));
+const rowsHtml = results.map((p, i) => {
+const price = p.market === null ? '—' : fmtCurrency(p.market);
+return `<div role="option" id="search-opt-${i}" aria-selected="${i === searchActive}" data-search-idx="${i}"
+class="flex items-center gap-3 px-3 py-2 cursor-pointer border-t border-[#232b36] first:border-t-0 ${i === searchActive ? 'bg-[#171c25]' : 'hover:bg-[#11151c]'}">
+<img src="${productImage(p.id)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-10 h-14 object-cover rounded bg-[#11151c] border border-[#232b36] shrink-0" />
+<div class="min-w-0 flex-1">
+<div class="text-sm font-semibold text-[#e6edf3] truncate">${escapeHtml(p.name)}</div>
+<div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+${p.rarity ? `<span class="font-mono px-1.5 py-0.5 rounded bg-[#232b36] text-[#e6edf3]">${escapeHtml(p.rarity)}</span>` : ''}
+${p.number ? `<span class="font-mono px-1.5 py-0.5 rounded bg-[#232b36] text-[#e6edf3]">${escapeHtml(p.number)}</span>` : ''}
+<span class="text-[#8b949e] truncate">${escapeHtml(p.set)}</span>
+</div>
+</div>
+<div class="text-right shrink-0">
+<div class="font-mono font-semibold text-sm text-[#e6edf3] tabular-nums">${price}</div>
+<div class="text-[10px] text-[#8b949e]">${p.market === null ? 'no market price' : 'market'}</div>
+</div>
+</div>`;
+}).join('');
+const more = total > results.length ? `<div class="px-3 py-2 text-[11px] text-[#8b949e] border-t border-[#232b36]">Showing ${results.length} of ${total}. Type more to narrow it down.</div>` : '';
+const none = total ? '' : '<div class="px-3 py-3 text-xs text-[#8b949e]">No TCGplayer matches.</div>';
+const manual = `<div data-search-manual class="px-3 py-2.5 text-xs text-[#8b949e] hover:text-[#e6edf3] hover:bg-[#11151c] cursor-pointer border-t border-[#232b36]">Not listed? Close this and type the name and code yourself below.</div>`;
+els.productResults.innerHTML = none + rowsHtml + more + manual;
+els.productResults.classList.remove('hidden');
+els.productSearch.setAttribute('aria-expanded', 'true');
+els.productSearch.setAttribute('aria-activedescendant', results.length ? `search-opt-${searchActive}` : '');
+const activeEl = els.productResults.querySelector(`#search-opt-${searchActive}`);
+if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+}
+
+function renderLinkedProduct() {
+const id = els.inputProductId.value;
+const info = productInfo(id);
+if (!id) {
+els.linkedProduct.classList.add('hidden');
+els.linkedProduct.innerHTML = '';
+return;
+}
+els.linkedProduct.classList.remove('hidden');
+els.linkedProduct.innerHTML = `
+<img src="${productImage(id)}" alt="" referrerpolicy="no-referrer" class="w-10 h-14 object-cover rounded bg-[#11151c] border border-[#232b36] shrink-0" />
+<div class="min-w-0 flex-1">
+<div class="text-[11px] text-[#58a6ff] font-medium">Linked to TCGplayer</div>
+<div class="text-sm font-semibold text-[#e6edf3] truncate">${escapeHtml(info ? info.name : `Product #${id}`)}</div>
+<div class="text-[11px] text-[#8b949e] truncate">${info ? [info.rarity, info.number, info.set].filter(Boolean).map(escapeHtml).join(' • ') : ''}</div>
+</div>
+<div class="text-right shrink-0">
+<div class="font-mono font-semibold text-sm text-[#e6edf3]">${info && info.market !== null && info.market !== undefined ? fmtCurrency(info.market) : '—'}</div>
+<button type="button" data-unlink class="text-[11px] text-[#8b949e] hover:text-[#f85149] cursor-pointer">Unlink</button>
+</div>`;
+}
+
+function chooseSearchResult(p) {
+els.inputProductId.value = p.id;
+els.inputName.value = p.name;
+els.inputCode.value = (p.number || p.setCode || els.inputCode.value || '').toUpperCase();
+els.productSearch.value = '';
+closeSearchResults();
+setModalError('');
+renderLinkedProduct();
+}
+
+els.productSearch.addEventListener('input', () => {
+searchActive = 0;
+renderSearchResults();
+if (!catalog) {
+ensureCatalog().then(renderSearchResults).catch(err => showSearchMessage(`Couldn't load the card list: ${err.message}`));
+}
+});
+
+els.productSearch.addEventListener('focus', () => {
+if (!catalog) ensureCatalog().then(() => { if (searchText(els.productSearch.value)) renderSearchResults(); }).catch(() => {});
+if (searchText(els.productSearch.value)) renderSearchResults();
+});
+
+els.productSearch.addEventListener('keydown', e => {
+const open = !els.productResults.classList.contains('hidden');
+if (e.key === 'ArrowDown' && open) {
+e.preventDefault();
+searchActive = Math.min(searchActive + 1, searchResults.length - 1);
+renderSearchResults();
+} else if (e.key === 'ArrowUp' && open) {
+e.preventDefault();
+searchActive = Math.max(searchActive - 1, 0);
+renderSearchResults();
+} else if (e.key === 'Enter') {
+e.preventDefault();
+if (open && searchResults[searchActive]) chooseSearchResult(searchResults[searchActive]);
+} else if (e.key === 'Escape' && open) {
+e.preventDefault();
+e.stopPropagation();
+closeSearchResults();
+}
+});
+
+els.productResults.addEventListener('mousedown', e => e.preventDefault());
+els.productResults.addEventListener('click', e => {
+const opt = e.target.closest('[data-search-idx]');
+if (opt) {
+chooseSearchResult(searchResults[Number(opt.getAttribute('data-search-idx'))]);
+return;
+}
+if (e.target.closest('[data-search-manual]')) {
+closeSearchResults();
+els.inputName.focus();
+}
+});
+
+els.productSearch.addEventListener('blur', () => setTimeout(closeSearchResults, 120));
+
+els.linkedProduct.addEventListener('click', e => {
+if (!e.target.closest('[data-unlink]')) return;
+els.inputProductId.value = '';
+renderLinkedProduct();
+});
+
+function openItemModal(item = null, opts = {}) {
+els.splitterPanel.classList.add('hidden');
+els.purchaseRows.replaceChildren();
+els.saleRows.replaceChildren();
+setModalError('');
+els.productSearch.value = '';
+closeSearchResults();
+els.inputProductId.value = item ? item.productId || '' : '';
+els.inputManualPrice.value = item && item.manualPrice !== null && item.manualPrice !== undefined ? Number(item.manualPrice).toFixed(2) : '';
+renderLinkedProduct();
+if (item) {
+els.modalTitle.textContent = opts.addSale ? `Sell — ${item.name}` : `Edit — ${item.name}`;
+els.editCardId.value = item.id;
+els.inputName.value = item.name;
+els.inputCode.value = item.code;
+els.inputNotes.value = item.notes || '';
+fillPortfolioSelect(item.portfolio);
+item.purchases.forEach(p => addTxRow(els.purchaseRows, 'buy', p));
+item.sales.forEach(s => addTxRow(els.saleRows, 'sell', s));
+if (!item.purchases.length) addTxRow(els.purchaseRows, 'buy', { qty: 1, price: '', date: getTodayIsoDate() });
+} else {
+els.modalTitle.textContent = 'Add Item';
+els.editCardId.value = '';
+els.inputName.value = '';
+els.inputCode.value = '';
+els.inputNotes.value = '';
+fillPortfolioSelect(state.active === ALL ? state.portfolios[0] : state.active);
+addTxRow(els.purchaseRows, 'buy', { qty: 1, price: '', date: getTodayIsoDate() });
+}
+let focusEl = item ? els.inputName : els.productSearch;
+if (!catalog) ensureCatalog().catch(() => {});
+if (item && opts.addSale) {
+const row = addTxRow(els.saleRows, 'sell', { qty: 1, price: '', date: getTodayIsoDate() });
+focusEl = row.querySelector('[data-field="price"]');
+}
+updateSaleEmpty();
+updateModalSummary();
+showModal(els.cardModal);
+focusEl.focus();
+}
+
+function closeItemModal() {
+hideModal(els.cardModal);
+}
+
+[els.purchaseRows, els.saleRows].forEach(container => {
+container.addEventListener('input', () => {
+setModalError('');
+updateModalSummary();
+});
+container.addEventListener('click', e => {
+const btn = e.target.closest('[data-remove-tx]');
+if (!btn) return;
+if (container === els.purchaseRows && container.children.length === 1) {
+setModalError('An item needs at least one purchase. To remove the whole item, use ✕ in the table.');
+return;
+}
+btn.closest('.tx-row').remove();
+updateSaleEmpty();
+updateModalSummary();
+});
+});
+
+els.addPurchaseBtn.addEventListener('click', () => {
+const row = addTxRow(els.purchaseRows, 'buy', { qty: 1, price: '', date: getTodayIsoDate() });
+updateModalSummary();
+row.querySelector('[data-field="qty"]').focus();
+});
+
+els.addSaleBtn.addEventListener('click', () => {
+const row = addTxRow(els.saleRows, 'sell', { qty: 1, price: '', date: getTodayIsoDate() });
+updateSaleEmpty();
+updateModalSummary();
+row.querySelector('[data-field="price"]').focus();
+});
+
+els.toggleSplitterBtn.addEventListener('click', () => {
+els.splitterPanel.classList.toggle('hidden');
+});
+
+els.applySplitBtn.addEventListener('click', () => {
+const sealed = Math.max(0, parseFloat(els.splitSealedCost.value) || 0);
+const hits = Math.max(1, parseInt(els.splitHitCount.value, 10) || 1);
+const each = sealed / hits;
+const rows = els.purchaseRows.querySelectorAll('.tx-row');
+const target = rows[rows.length - 1];
+target.querySelector('[data-field="price"]').value = each.toFixed(2);
+updateModalSummary();
+showToast(`Split ${fmtCurrency(sealed)} across ${hits} card(s) → ${fmtCurrency(each)} each`);
+});
+
+$('btn-open-add').addEventListener('click', () => openItemModal(null));
+$('empty-add-btn').addEventListener('click', () => openItemModal(null));
+$('modal-close-btn').addEventListener('click', closeItemModal);
+$('modal-cancel-btn').addEventListener('click', closeItemModal);
+
+els.cardForm.addEventListener('submit', e => {
+e.preventDefault();
+const name = els.inputName.value.trim();
+const code = els.inputCode.value.trim().toUpperCase();
+if (!name || !code) {
+setModalError('Pick a card from the TCGplayer search, or enter a name and code.');
+(name ? els.inputCode : els.inputName).focus();
+return;
+}
+const manualRaw = els.inputManualPrice.value.trim();
+if (manualRaw !== '' && parseOptionalPrice(manualRaw) === null) {
+setModalError('Your price must be 0 or more, or blank to use TCGplayer.');
+els.inputManualPrice.focus();
+return;
+}
+const buys = readTxRows(els.purchaseRows);
+const sells = readTxRows(els.saleRows);
+const badQty = buys.concat(sells).find(t => !Number.isInteger(t.qty) || t.qty < 1);
+if (badQty) {
+setModalError('Each quantity must be a whole number, 1 or more.');
+badQty.row.querySelector('[data-field="qty"]').focus();
+return;
+}
+const badPrice = buys.concat(sells).find(t => t.price !== null && (!Number.isFinite(t.price) || t.price < 0));
+if (badPrice) {
+setModalError('Prices can’t be negative.');
+badPrice.row.querySelector('[data-field="price"]').focus();
+return;
+}
+const missingSale = sells.find(t => t.price === null);
+if (missingSale) {
+setModalError('Enter what each copy sold for.');
+missingSale.row.querySelector('[data-field="price"]').focus();
+return;
+}
+const qtyBought = buys.reduce((n, t) => n + t.qty, 0);
+const qtySold = sells.reduce((n, t) => n + t.qty, 0);
+if (qtySold > qtyBought) {
+setModalError(`That's ${qtySold} sold but only ${qtyBought} bought. Add a purchase or lower a sale quantity.`);
+return;
+}
+
+const id = els.editCardId.value || newId('i');
+const existingIdx = state.items.findIndex(x => x.id === id);
+const toTx = t => ({ id: t.id, qty: t.qty, price: t.price || 0, date: t.date });
+const item = {
+id,
+portfolio: findPortfolio(els.inputPortfolio.value) || state.portfolios[0],
+name,
+code,
+notes: els.inputNotes.value.trim(),
+productId: els.inputProductId.value,
+manualPrice: parseOptionalPrice(els.inputManualPrice.value.trim()),
+purchases: buys.map(toTx),
+sales: sells.map(toTx)
+};
+
+if (existingIdx >= 0) state.items[existingIdx] = item;
+else state.items.unshift(item);
+
+if (state.active !== ALL && item.portfolio !== state.active) {
+showToast(`Saved ${item.name} to ${item.portfolio}`);
+} else {
+showToast(existingIdx >= 0 ? `Saved ${item.name}` : `Added ${item.name}`);
+}
+renderAll();
+closeItemModal();
+syncAction('upsertItems', { items: [item] });
+});
+
+function handleItemClick(e) {
+const toggle = e.target.closest('[data-toggle-id]');
+if (toggle) {
+const id = toggle.getAttribute('data-toggle-id');
+if (state.expanded.has(id)) state.expanded.delete(id);
+else state.expanded.add(id);
+renderTable();
+return;
+}
+const sellBtn = e.target.closest('[data-sell-id]');
+if (sellBtn) {
+const item = state.items.find(x => x.id === sellBtn.getAttribute('data-sell-id'));
+if (item) openItemModal(item, { addSale: true });
+return;
+}
+const editBtn = e.target.closest('[data-edit-id]');
+if (editBtn) {
+const item = state.items.find(x => x.id === editBtn.getAttribute('data-edit-id'));
+if (item) openItemModal(item);
+return;
+}
+const delBtn = e.target.closest('[data-delete-id]');
+if (delBtn) {
+const id = delBtn.getAttribute('data-delete-id');
+const item = state.items.find(x => x.id === id);
+if (!item) return;
+const lines = item.purchases.length + item.sales.length;
+askConfirm(
+'Delete Item?',
+`Remove ${item.name} (${item.code}) and its ${plural(lines, 'purchase/sale line')} from ${item.portfolio}? This can't be undone.`,
+() => {
+state.items = state.items.filter(x => x.id !== id);
+renderAll();
+showToast(`Removed ${item.name}`);
+syncAction('deleteItems', { ids: [id] });
+}
+);
+}
+}
+
+els.tbody.addEventListener('click', handleItemClick);
+els.grid.addEventListener('click', handleItemClick);
+
+/* ---------- Portfolios ---------- */
+
+function validatePortfolioName(name, renamingFrom) {
+if (!name) return 'Enter a name.';
+if (name.length > MAX_NAME) return `Keep it to ${MAX_NAME} characters or fewer.`;
+if (name === ALL || sameName(name, 'All Portfolios')) return 'That name is reserved. Pick another.';
+const clash = findPortfolio(name);
+if (clash && !(renamingFrom && sameName(clash, renamingFrom))) return `You already have a portfolio called "${clash}".`;
+return null;
+}
+
+function setActivePortfolio(value) {
+state.active = value;
+ensureValidActive();
+savePref(ACTIVE_KEY, state.active);
+renderAll();
+}
+
+els.portfolioTabs.addEventListener('click', e => {
+const btn = e.target.closest('[data-portfolio]');
+if (btn) setActivePortfolio(btn.getAttribute('data-portfolio'));
+});
+
+els.newPortfolioBtn.addEventListener('click', () => {
+openNameModal('New Portfolio', '', 'Create', raw => {
+const name = cleanName(raw);
+const err = validatePortfolioName(name);
+if (err) return err;
+state.portfolios.push(name);
+setActivePortfolio(name);
+showToast(`Created ${name}`);
+syncAction('addPortfolio', { name });
+return null;
+});
+});
+
+els.renamePortfolioBtn.addEventListener('click', () => {
+const from = state.active;
+if (from === ALL) return;
+openNameModal(`Rename "${from}"`, from, 'Rename', raw => {
+const to = cleanName(raw);
+if (to === from) return null;
+const err = validatePortfolioName(to, from);
+if (err) return err;
+state.portfolios = state.portfolios.map(p => (p === from ? to : p));
+state.items.forEach(x => { if (x.portfolio === from) x.portfolio = to; });
+setActivePortfolio(to);
+showToast(`Renamed ${from} to ${to}`);
+syncAction('renamePortfolio', { from, to });
+return null;
+});
+});
+
+els.deletePortfolioBtn.addEventListener('click', () => {
+const name = state.active;
+if (name === ALL) return;
+if (state.portfolios.length === 1) {
+showToast("You can't delete your only portfolio. Rename it instead.");
+return;
+}
+const count = state.items.filter(x => x.portfolio === name).length;
+askConfirm(
+'Delete Portfolio?',
+count ? `Delete "${name}" and the ${plural(count, 'item')} in it? This can't be undone.` : `Delete the empty portfolio "${name}"?`,
+() => {
+state.portfolios = state.portfolios.filter(p => p !== name);
+state.items = state.items.filter(x => x.portfolio !== name);
+setActivePortfolio(state.portfolios[0]);
+showToast(`Deleted ${name}`);
+syncAction('deletePortfolio', { name });
+}
+);
+});
+
+els.nameForm.addEventListener('submit', e => {
+e.preventDefault();
+if (!nameModalHandler) return;
+const err = nameModalHandler(els.nameInput.value);
+if (err) {
+els.nameError.textContent = err;
+els.nameError.classList.remove('hidden');
+els.nameInput.focus();
+return;
+}
+closeNameModal();
+});
+
+els.nameCancelBtn.addEventListener('click', closeNameModal);
+
+/* ---------- Search, filter, sort controls ---------- */
+
+els.searchInput.addEventListener('input', e => {
+state.search = e.target.value;
+renderTable();
+});
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+state.filter = btn.getAttribute('data-filter') || 'all';
+renderTable();
+});
+});
+
+els.resetFiltersBtn.addEventListener('click', () => {
+state.search = '';
+state.filter = 'all';
+state.sort = { key: 'dateBought', dir: 'desc' };
+els.searchInput.value = '';
+renderTable();
+});
+
+els.sortSelect.addEventListener('change', e => {
+const [key, dir] = String(e.target.value || 'dateBought:desc').split(':');
+state.sort = { key: key || 'dateBought', dir: dir === 'asc' ? 'asc' : 'desc' };
+renderTable();
+});
+
+document.querySelectorAll('.sort-btn').forEach(btn => {
+btn.addEventListener('click', () => {
+const key = btn.getAttribute('data-sort');
+if (state.sort.key === key) {
+state.sort.dir = state.sort.dir === 'asc' ? 'desc' : 'asc';
+} else {
+state.sort.key = key;
+state.sort.dir = key === 'name' ? 'asc' : 'desc';
+}
+renderTable();
+});
+});
+
+/* ---------- Demo data & clearing ---------- */
+
+function isoDaysAgo(days) {
+const now = new Date();
+return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate() - days)).toISOString().slice(0, 10);
+}
+
+// A made-up daily price path that ends at the snapshot price. Seeded by product, so it's the same every time.
+function simulateHistory(productId, market, days) {
+let seed = Number(productId) % 2147483647;
+const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+const drift = random() * 0.004 - 0.0012;
+const history = [];
+let price = market;
+for (let ago = 0; ago <= days; ago++) {
+history.unshift({ date: isoDaysAgo(ago), market: Math.round(price * 100) / 100 });
+price *= 1 - drift + (random() - 0.5) * 0.035;
+}
+return history;
+}
+
+function loadDemo() {
+const dated = t => ({ id: newId('t'), qty: t.qty, price: t.price, date: isoDaysAgo(t.ago) });
+const items = DEMO_ITEMS.map(x => normalizeItem(Object.assign({}, x, {
+id: newId('i'),
+purchases: x.purchases.map(dated),
+sales: x.sales.map(dated)
+}), x.portfolio));
+setData(items, [...new Set(DEMO_ITEMS.map(x => x.portfolio))]);
+state.products = {};
+state.priceHistory = {};
+items.forEach(x => {
+const info = catalog && catalog.byId.get(x.productId);
+if (!info || info.market === null) return;
+state.products[x.productId] = info;
+state.priceHistory[x.productId] = simulateHistory(x.productId, info.market, 75);
+});
+setActivePortfolio(ALL);
+writeLocalCache();
+renderAll();
+}
+
+const loadSamplesHandler = () => {
+askConfirm('Reset the Demo?', 'Your changes in this browser are replaced with the original sample items.', () => {
+ensureCatalog().then(() => {
+loadDemo();
+showToast('Demo reset');
+}).catch(err => showToast(`Could not reset: ${err.message}`));
+});
+};
+
+$('btn-load-sample').addEventListener('click', loadSamplesHandler);
+$('empty-sample-btn').addEventListener('click', loadSamplesHandler);
+
+els.clearBtn.addEventListener('click', () => {
+const isAll = state.active === ALL;
+const count = itemsInScope().length;
+if (!count) {
+showToast('Nothing to clear');
+return;
+}
+const what = count === 1 ? 'the 1 item' : `all ${count} items`;
+askConfirm(
+isAll ? 'Clear Every Portfolio?' : 'Clear Portfolio?',
+isAll
+? `Remove ${what} from every portfolio? The portfolios stay. This can't be undone.`
+: `Remove ${what} from "${state.active}"? This can't be undone.`,
+() => {
+if (isAll) {
+state.items = [];
+syncAction('replaceAll', { portfolios: state.portfolios, items: [] });
+} else {
+const name = state.active;
+state.items = state.items.filter(x => x.portfolio !== name);
+syncAction('replacePortfolio', { name, items: [] });
+}
+renderAll();
+showToast('Cleared');
+}
+);
+});
+
+/* ---------- Export ---------- */
+
+function fileSlug(text) {
+return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'portfolio';
+}
+
+function downloadBlob(blob, filename) {
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = filename;
+a.click();
+URL.revokeObjectURL(url);
+}
+
+$('btn-export-csv').addEventListener('click', () => {
+const headers = [
+'Card Code', 'Card Name', 'Portfolio', 'Qty Bought', 'Qty Sold', 'Qty Held', 'Avg Cost ($)',
+'Total Paid ($)', 'Total Sold ($)', 'Profit ($)', 'First Bought', 'Last Sold', 'Notes', 'TCGplayer Search URL',
+'Market Price ($)', 'Price Source', 'Market Value ($)', 'Unrealized ($)', 'TCGplayer Product ID'
+];
+const lines = [headers.map(h => `"${h}"`).join(',')];
+itemsInScope().forEach(item => {
+const m = itemMetrics(item);
+const iso = ts => (ts === null ? '' : new Date(ts).toISOString().slice(0, 10));
+const row = [
+item.code, item.name, item.portfolio, m.qtyBought, m.qtySold, m.held, m.avg.toFixed(2),
+m.paid.toFixed(2), m.hasSales ? m.revenue.toFixed(2) : '', m.hasSales ? m.profit.toFixed(2) : '',
+iso(m.firstBuyTs), iso(m.lastSaleTs), item.notes || '', item.productId ? productPage(item.productId) : buildTcgQuickLink(item.code),
+m.unitPrice === null ? '' : m.unitPrice.toFixed(2), m.priceSource === 'yours' ? 'Your price' : m.priceSource === 'tcgplayer' ? 'TCGplayer' : '',
+m.marketValue === null ? '' : m.marketValue.toFixed(2), m.unrealized === null ? '' : m.unrealized.toFixed(2), item.productId
+];
+lines.push(row.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+});
+const scopeName = state.active === ALL ? 'all-portfolios' : fileSlug(state.active);
+downloadBlob(
+new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' }),
+`one-piece-ledger-${scopeName}-${new Date().toISOString().slice(0, 10)}.csv`
+);
+showToast('Exported CSV');
+});
+
+$('btn-export-json').addEventListener('click', () => {
+const backup = { version: 4, exportedAt: new Date().toISOString(), portfolios: state.portfolios, items: state.items };
+downloadBlob(
+new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }),
+`grand-ledger-backup-${new Date().toISOString().slice(0, 10)}.json`
+);
+showToast('Downloaded backup');
+});
+
+/* ---------- Import ---------- */
+
+$('btn-import-json').addEventListener('click', () => els.fileImportInput.click());
+
+function parseCsvLine(line) {
+const result = [];
+let current = '';
+let inQuotes = false;
+for (let i = 0; i < line.length; i++) {
+const ch = line[i];
+if (ch === '"') {
+if (inQuotes && line[i + 1] === '"') {
+current += '"';
+i++;
+} else {
+inQuotes = !inQuotes;
+}
+} else if (ch === ',' && !inQuotes) {
+result.push(current.trim());
+current = '';
+} else {
+current += ch;
+}
+}
+result.push(current.trim());
+return result;
+}
+
+// Adds items (each already has a portfolio), creating any portfolios that don't exist yet.
+function importItems(items) {
+items.forEach(x => {
+const existing = findPortfolio(x.portfolio);
+if (existing) x.portfolio = existing;
+else state.portfolios.push(x.portfolio);
+});
+state.items = items.concat(state.items);
+ensureValidActive();
+renderAll();
+showToast(`Imported ${plural(items.length, 'item')}`);
+syncAction('upsertItems', { items });
+}
+
+function itemsFromCsv(text, fallback) {
+const rawLines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+if (rawLines.length < 2) return [];
+const headers = parseCsvLine(rawLines[0]).map(h => h.toLowerCase());
+const find = test => headers.findIndex(test);
+const cell = (cols, i) => (i >= 0 ? cols[i] || '' : '');
+const money = s => String(s).replace(/[^0-9.-]/g, '');
+const col = {
+code: find(h => h === 'card code' || h === 'code'),
+name: find(h => h === 'card name' || h === 'name'),
+portfolio: find(h => h.startsWith('portfolio')),
+notes: find(h => h.startsWith('notes'))
+};
+if (col.code < 0) col.code = 0;
+if (col.name < 0) col.name = 1;
+const rows = rawLines.slice(1).map(parseCsvLine).filter(cols => cell(cols, col.code) || cell(cols, col.name));
+
+// This site's own export: one row per item with quantities and totals.
+const qtyBoughtCol = find(h => h.startsWith('qty bought'));
+if (qtyBoughtCol >= 0) {
+const c = {
+qtySold: find(h => h.startsWith('qty sold')),
+paid: find(h => h.startsWith('total paid')),
+sold: find(h => h.startsWith('total sold')),
+first: find(h => h.startsWith('first bought')),
+last: find(h => h.startsWith('last sold')),
+productId: find(h => h.startsWith('tcgplayer product id'))
+};
+return rows.map(cols => {
+const qtyB = Math.max(1, Math.round(Number(cell(cols, qtyBoughtCol)) || 1));
+const qtyS = Math.max(0, Math.round(Number(cell(cols, c.qtySold)) || 0));
+const paid = Math.max(0, parseFloat(money(cell(cols, c.paid))) || 0);
+const sold = Math.max(0, parseFloat(money(cell(cols, c.sold))) || 0);
+return normalizeItem({
+id: newId('i'),
+portfolio: cleanName(cell(cols, col.portfolio)) || fallback,
+code: cell(cols, col.code),
+name: cell(cols, col.name),
+notes: cell(cols, col.notes),
+productId: cell(cols, c.productId),
+purchases: [{ qty: qtyB, price: paid / qtyB, date: cell(cols, c.first) }],
+sales: qtyS ? [{ qty: qtyS, price: sold / qtyS, date: cell(cols, c.last) }] : []
+}, fallback);
+});
+}
+
+// Older exports: one row per copy, with Paid and Sold columns.
+const hasDateCol = headers.some(h => h.includes('date') && !h.includes('sold'));
+const c = {
+date: find(h => h.includes('date') && !h.includes('sold')),
+dateSold: find(h => h.includes('date') && h.includes('sold')),
+paid: find(h => h.startsWith('paid')),
+sold: find(h => h.startsWith('sold'))
+};
+if (c.paid < 0) c.paid = hasDateCol ? 3 : 2;
+if (c.sold < 0) c.sold = hasDateCol ? 4 : 3;
+if (col.notes < 0) col.notes = hasDateCol ? 6 : 5;
+const cards = rows.map(cols => ({
+portfolio: cell(cols, col.portfolio),
+code: cell(cols, col.code),
+name: cell(cols, col.name),
+dateBought: cell(cols, c.date),
+paid: money(cell(cols, c.paid)),
+sold: money(cell(cols, c.sold)),
+dateSold: cell(cols, c.dateSold),
+notes: cell(cols, col.notes)
+}));
+return convertLegacyCards(cards, fallback).map(x => Object.assign(x, { id: newId('i') }));
+}
+
+els.fileImportInput.addEventListener('change', e => {
+const file = e.target.files && e.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = ev => {
+const text = String(ev.target.result || '');
+const fallback = state.active === ALL ? state.portfolios[0] : state.active;
+try {
+if (file.name.toLowerCase().endsWith('.json')) {
+const data = JSON.parse(text);
+const isBackup = data && Array.isArray(data.portfolios);
+let items = null;
+if (data && Array.isArray(data.items)) items = data.items;
+else if (Array.isArray(data)) items = convertLegacyCards(data, fallback);
+else if (data && Array.isArray(data.cards)) items = convertLegacyCards(data.cards, fallback);
+if (!items) {
+showToast('That JSON file has no items in it');
+} else if (isBackup) {
+askConfirm(
+'Restore Backup?',
+`Replace everything (all portfolios and items) with this backup's ${plural(items.length, 'item')}? This can't be undone.`,
+() => {
+setData(items, data.portfolios);
+savePref(ACTIVE_KEY, state.active);
+renderAll();
+showToast('Backup restored');
+syncAction('replaceAll', { portfolios: state.portfolios, items: state.items });
+}
+);
+} else {
+importItems(items.map(x => normalizeItem(Object.assign({}, x, { id: newId('i') }), fallback)));
+}
+} else {
+const items = itemsFromCsv(text, fallback);
+if (items.length) importItems(items);
+else showToast('No valid rows found in CSV');
+}
+} catch (err) {
+console.error(err);
+showToast('Could not import file');
+}
+els.fileImportInput.value = '';
+};
+reader.readAsText(file);
+});
+
+/* ---------- Keyboard, refresh & startup ---------- */
+
+document.addEventListener('keydown', e => {
+if (e.key !== 'Escape') return;
+if (!els.confirmModal.classList.contains('hidden')) closeConfirm();
+else if (!els.nameModal.classList.contains('hidden')) closeNameModal();
+else if (!els.cardModal.classList.contains('hidden')) closeItemModal();
+});
+
+els.syncStatus.addEventListener('click', () => {
+if (!API_URL) {
+showToast('This is a demo. Changes are saved in this browser only.');
+return;
+}
+loadState();
+});
+
+// Pick up other people's changes when you come back to this tab.
+document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'visible' && API_URL && !isModalOpen()) loadState();
+});
+
+const localHasData = readLocalCache();
+const savedChart = readPref(CHART_KEY);
+if (['profit', 'flow', 'value'].includes(savedChart)) state.chartMetric = savedChart;
+else if (DEMO) state.chartMetric = 'value';
+const savedView = readPref(VIEW_KEY);
+// Phones start in Grid view: the table is too wide for a small screen.
+if (savedView === 'grid' || (!savedView && window.matchMedia('(max-width: 639px)').matches)) state.view = 'grid';
+
+const moreBtn = $('btn-more');
+const utilityActions = $('utility-actions');
+// The "⋯" menu: opens below the button, closes on a pick, a click elsewhere, or Escape.
+const setMenu = open => {
+utilityActions.classList.toggle('hidden', !open);
+utilityActions.classList.toggle('flex', open);
+moreBtn.setAttribute('aria-expanded', String(open));
+};
+moreBtn.addEventListener('click', e => {
+e.stopPropagation();
+setMenu(utilityActions.classList.contains('hidden'));
+});
+utilityActions.addEventListener('click', e => {
+if (e.target.closest('.menu-item')) setMenu(false);
+});
+document.addEventListener('click', e => {
+if (!utilityActions.contains(e.target)) setMenu(false);
+});
+document.addEventListener('keydown', e => {
+if (e.key === 'Escape') setMenu(false);
+});
+readCachedCatalog();
+const savedActive = readPref(ACTIVE_KEY);
+if (savedActive) {
+state.active = savedActive;
+ensureValidActive();
+}
+setSyncStatus(API_URL ? 'loading' : 'local');
+renderAll();
+loadState();
+})();
+</script>
+</body>
+</html>
