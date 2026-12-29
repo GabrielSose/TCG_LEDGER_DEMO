@@ -2,6 +2,8 @@
 
 A web app for tracking what a One Piece card collection cost, what it sold for, and what it's worth today.
 
+**[Try the live demo](https://tcg-ledger-demo.netlify.app/)** (no sign-in needed)
+
 This is a public showcase copy. The version we use every day is in a private repository.
 
 ![Dashboard with portfolio value, chart and totals](screenshots/dashboard.jpg)
